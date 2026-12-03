@@ -1,0 +1,1792 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>数据库闯关 · DB Quest</title>
+<style>
+  :root{
+    --bg:#1b1b20; --bg2:#202027; --bg3:#26262f; --bg4:#2d2d38;
+    --panel:#202027; --panel2:#25252d;
+    --line:#34343f; --line-soft:#2b2b35;
+    --txt:#d8d8e2; --muted:#8b8b9e; --dim:#5f5f74;
+    --cyan:#4ec9b0; --green:#4ade80; --amber:#e2c07a; --pink:#f472b6;
+    --violet:#a78bfa; --red:#f48771; --gold:#e6c07b; --blue:#3b9ae1;
+    --accent:#0e639c; --sel:#094771;
+    --shadow:none;
+    --mono:"Cascadia Mono",Consolas,"SFMono-Regular",Menlo,monospace;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{
+    background:var(--bg); color:var(--txt);
+    font-family:"PingFang SC","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;
+    line-height:1.6; overflow:hidden;
+  }
+
+  /* ---------- 应用外壳 ---------- */
+  .app-shell{height:100vh;display:flex;flex-direction:column;overflow:hidden}
+  .titlebar{height:34px;flex:0 0 34px;display:flex;align-items:center;gap:10px;
+    padding:0 12px;background:#18181d;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}
+  .win-dots{display:flex;gap:6px;margin-right:4px}
+  .win-dots i{width:9px;height:9px;border-radius:50%;background:#3a3a46;display:block}
+  .win-dots i:nth-child(1){background:#4a3b3b}
+  .win-dots i:nth-child(2){background:#4a473b}
+  .win-dots i:nth-child(3){background:#3b4a42}
+  .tb-title{color:#e4e4ee;font-weight:600;letter-spacing:.3px}
+  .tb-sub{color:var(--dim)}
+  .tb-sp{flex:1}
+  .tb-conn{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11.5px;color:#7f8fa6}
+  .tb-conn .live{width:6px;height:6px;border-radius:50%;background:var(--green);display:inline-block}
+
+  .workspace{flex:1;display:flex;min-height:0}
+
+  /* 左栏 · 对象资源管理器 */
+  .rail{width:248px;flex:0 0 248px;background:#1e1e24;border-right:1px solid var(--line);
+    display:flex;flex-direction:column;min-height:0}
+  .rail-head{height:30px;flex:0 0 30px;display:flex;align-items:center;gap:7px;padding:0 12px;
+    font-size:11px;letter-spacing:.6px;color:#9a9aab;text-transform:uppercase;
+    border-bottom:1px solid var(--line-soft);background:#191920}
+  .rail-dot{width:5px;height:5px;border-radius:50%;background:var(--accent)}
+  .rail-body{flex:1;overflow-y:auto;padding:6px 6px 10px}
+  .tree-row{display:flex;align-items:center;gap:7px;padding:6px 8px;
+    padding-left:calc(8px + var(--d,0) * 13px);font-size:13px;color:#cdcddb;
+    border-radius:3px;cursor:default;line-height:1.4}
+  .tree-row.leaf{cursor:pointer}
+  .tree-row.leaf:hover{background:#2a2a34}
+  .tree-row.on{background:var(--sel);color:#fff;box-shadow:inset 2px 0 0 #0ea5e9}
+  .tree-row.lock{opacity:.56;cursor:not-allowed}
+  .tree-row .tw{width:12px;text-align:center;color:var(--dim);font-size:10px;flex:0 0 12px}
+  .tree-row .st{margin-left:auto;font-size:10px;color:var(--gold);letter-spacing:-.5px}
+  .tree-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rail-foot{flex:0 0 auto;border-top:1px solid var(--line-soft);padding:6px;display:flex;gap:6px}
+  .rail-btn{flex:1;cursor:pointer;border:1px solid var(--line);background:#25252d;color:#c2c2d0;
+    font:inherit;font-size:11.5px;padding:6px 4px;border-radius:3px}
+  .rail-btn:hover{background:#2f2f3a;color:#fff}
+
+  /* 主区 */
+  .doc{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--bg)}
+  .tabstrip{height:32px;flex:0 0 32px;display:flex;align-items:stretch;gap:0;
+    background:#18181d;border-bottom:1px solid var(--line);padding-left:4px}
+  .tab{display:flex;align-items:center;gap:7px;padding:0 16px;font-size:12px;color:#b9b9c8;
+    background:var(--bg);border-right:1px solid var(--line);border-top:2px solid #0ea5e9}
+  .tab-ico{color:#7f8fa6;font-size:11px}
+  .tab-sp{flex:1}
+  .tab-act{cursor:pointer;border:none;background:transparent;color:#8b8b9e;font:inherit;font-size:11.5px;
+    padding:0 12px;border-left:1px solid var(--line-soft)}
+  .tab-act:hover{color:#fff;background:#23232b}
+  .doc-body{flex:1;overflow-y:auto;padding:22px 24px 40px;min-height:0}
+  .doc-body::-webkit-scrollbar,.rail-body::-webkit-scrollbar{width:10px}
+  .doc-body::-webkit-scrollbar-thumb,.rail-body::-webkit-scrollbar-thumb{background:#33333f;border-radius:5px}
+  .doc-body::-webkit-scrollbar-track,.rail-body::-webkit-scrollbar-track{background:transparent}
+
+  /* 状态栏 */
+  .statusbar{height:24px;flex:0 0 24px;display:flex;align-items:center;gap:0;
+    background:var(--accent);color:#dbeafe;font-size:11px;font-family:var(--mono);overflow:hidden}
+  .sb-item{display:flex;align-items:center;gap:5px;padding:0 12px;height:100%;white-space:nowrap;
+    border-right:1px solid rgba(255,255,255,.12)}
+  .sb-item:last-child{border-right:none}
+  .sb-sp{flex:1}
+  .sb-dot{width:6px;height:6px;border-radius:50%;background:#86efac;display:inline-block}
+
+  /* ---------- 通用组件 ---------- */
+  .screen{animation:fade .18s ease both;max-width:1060px;margin:0 auto}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+  .mono{font-family:var(--mono)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:18px 20px;box-shadow:none}
+  .btn{cursor:pointer;border:1px solid #1177bb;border-radius:3px;padding:8px 16px;font-size:13px;
+       font-family:inherit;color:#eaf4ff;background:var(--accent);transition:background .12s}
+  .btn:hover{background:#1177bb}
+  .btn:active{background:#0b4f7d}
+  .btn.ghost{background:#25252d;color:#c9c9d8;border-color:var(--line)}
+  .btn.ghost:hover{background:#2f2f3a;border-color:#4a4a5a;color:#fff}
+  .btn.small{padding:5px 11px;font-size:12px}
+  .chip{display:inline-flex;align-items:center;gap:5px;font-size:11px;padding:2px 8px;border-radius:3px;
+        border:1px solid var(--line);background:#26262f;color:var(--muted);font-family:var(--mono)}
+  .center{text-align:center}
+  .muted{color:var(--muted)}
+  .dim{color:var(--dim)}
+
+  /* ---------- 首页 ---------- */
+  .hero{padding:26px 24px 22px;position:relative}
+  .hero .glow{display:none}
+  .logo{font-size:26px;font-weight:600;letter-spacing:.5px;color:#e8e8f2;font-family:var(--mono)}
+  .logo small{display:block;font-size:11px;font-weight:400;letter-spacing:3px;color:var(--dim);margin-top:4px}
+  .sub{color:var(--muted);max-width:640px;margin:14px 0 0;font-size:13.5px;line-height:1.75}
+  .stat-row{display:flex;gap:1px;flex-wrap:wrap;margin:18px 0 4px;background:var(--line-soft);
+    border:1px solid var(--line-soft);border-radius:4px;overflow:hidden}
+  .stat{background:#23232b;padding:10px 18px;min-width:96px;flex:1}
+  .stat b{display:block;font-size:19px;line-height:1.25;font-family:var(--mono);color:#e6e6f0}
+  .stat span{font-size:11px;color:var(--dim)}
+
+  /* ---------- HUD ---------- */
+  .hud{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+  .hud .grow{flex:1;min-width:150px}
+  .bar{height:6px;border-radius:2px;background:#2b2b35;overflow:hidden;border:1px solid var(--line-soft)}
+  .bar > i{display:block;height:100%;border-radius:2px;transition:width .3s ease}
+  .hearts{font-size:15px;letter-spacing:1px;color:var(--red)}
+  .hearts .lost{color:#3d3d4a}
+  .pill{font-family:var(--mono);font-size:11.5px;background:#23232b;border:1px solid var(--line);
+        padding:4px 10px;border-radius:3px;color:#b9b9c8}
+  .combo{color:var(--gold);font-weight:600;font-size:12px;font-family:var(--mono)}
+
+  /* ---------- 概览卡片 ---------- */
+  .map{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;margin-top:8px}
+  .lvl{position:relative;cursor:pointer;border-radius:4px;padding:14px 15px;border:1px solid var(--line);
+       background:#23232b;transition:.12s;overflow:hidden}
+  .lvl:hover{background:#2a2a34;border-color:#4a4a5a}
+  .lvl::after{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--accent)}
+  .lvl .ico{font-size:18px;opacity:.9}
+  .lvl h3{margin:5px 0 2px;font-size:14px;font-weight:600}
+  .lvl p{margin:4px 0 0;font-size:12px;color:var(--muted);min-height:32px;line-height:1.55}
+  .lvl .meta{display:flex;justify-content:space-between;align-items:center;margin-top:10px;
+    font-size:11px;color:var(--dim);font-family:var(--mono)}
+  .stars{letter-spacing:0;font-size:11px}
+  .lvl.locked{opacity:.42;cursor:not-allowed}
+  .lvl.locked:hover{background:#23232b;border-color:var(--line)}
+  .lvl .lock{position:absolute;right:12px;top:12px;font-size:13px}
+
+  /* ---------- 题目 ---------- */
+  .qhead{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}
+  .tag{font-size:11px;color:#7fd3c4;border:1px solid #2f5b52;background:#1c2f2b;
+       padding:2px 8px;border-radius:3px;font-family:var(--mono)}
+  .qtext{font-size:17.5px;font-weight:600;line-height:1.6;margin:6px 0 16px;color:#e4e4ef}
+  .opts{display:grid;gap:0;border:1px solid var(--line);border-radius:4px;overflow:hidden;
+    background:#23232b}
+  .opt{display:flex;gap:0;align-items:stretch;text-align:left;cursor:pointer;width:100%;
+       background:transparent;border:none;border-bottom:1px solid var(--line-soft);
+       border-radius:0;padding:0;color:var(--txt);font:inherit;font-size:14px;transition:background .1s}
+  .opt:last-child{border-bottom:none}
+  .opt:hover{background:#2b2b36}
+  .opt .k{flex:0 0 34px;display:flex;align-items:center;justify-content:center;
+          background:#1d1d24;color:#9aa0b4;font-size:11.5px;font-weight:600;font-family:var(--mono);
+          border-right:1px solid var(--line-soft)}
+  .opt > span:last-child{padding:10px 13px;line-height:1.55}
+  .opt.sel{background:var(--sel)}
+  .opt.sel .k{background:#0b5c94;color:#fff}
+  .opt.ok{background:#1d3a2c}
+  .opt.ok .k{background:#245c3f;color:#b9f6d0}
+  .opt.no{background:#3d2327}
+  .opt.no .k{background:#6b2b33;color:#ffd0d4}
+  .opt[disabled]{cursor:default}
+
+  /* sql builder */
+  .sqlzone{margin-top:4px}
+  .sqlbuild{min-height:52px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px 12px;
+    border:1px solid var(--line);border-radius:4px;background:#17171d;font-family:var(--mono)}
+  .sqlbuild.hot{border-color:var(--blue)}
+  .tok{cursor:pointer;font-family:var(--mono);font-size:13px;padding:5px 10px;border-radius:3px;
+       border:1px solid #3a3a48;background:#2a2a34;color:#d6d6e4;transition:.1s;user-select:none}
+  .tok:hover{background:#34343f;border-color:#5a5a6e;color:#fff}
+  .tok.used{opacity:.2;pointer-events:none}
+  .sqlbuild .tok{background:#12313f;border-color:#1f5568;color:#b8e6f5}
+  .pool{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px}
+  .hint{font-size:11.5px;color:var(--dim);margin-top:7px;font-family:var(--mono)}
+
+  /* scene 资料卡 */
+  .scene{position:relative;margin:0 0 14px;padding:12px 14px;border-radius:4px;
+    border:1px solid #2b4a63;background:#1a2634;
+    font-family:var(--mono);font-size:12px;line-height:1.9;color:#a9c3d8}
+  .scene b{color:#6fb3e0;font-weight:600}
+  .scene .scene-tag{display:inline-block;position:absolute;top:-8px;left:12px;font-family:inherit;
+    font-size:10px;letter-spacing:.8px;color:#6fb3e0;background:var(--bg);padding:0 6px;border-radius:2px}
+
+  /* code 找错行 */
+  .codewrap{margin:4px 0 2px;border:1px solid var(--line);border-radius:4px;overflow:hidden;
+    background:#16161c;font-family:var(--mono)}
+  .cline{display:flex;gap:0;width:100%;text-align:left;border:none;background:transparent;
+    color:#c8c8d6;font:inherit;font-size:12.5px;line-height:1.8;padding:3px 0;cursor:pointer;
+    border-left:2px solid transparent;transition:background .1s}
+  .cline:hover{background:#22222b}
+  .cline .ln{flex:0 0 38px;text-align:right;padding-right:12px;color:#4f4f62;user-select:none;
+    border-right:1px solid var(--line-soft);margin-right:12px}
+  .cline .lt{white-space:pre-wrap;word-break:break-word;padding-right:12px}
+  .cline.ok{background:#1d3a2c;border-left-color:#2f7d55}
+  .cline.ok .ln{color:#6fcf9a}
+  .cline.no{background:#3d2327;border-left-color:#8a3a44}
+  .cline.no .ln{color:#ef8f98}
+  .cline[disabled]{cursor:default}
+
+  /* match */
+  .match{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}
+  .mcol{display:grid;gap:6px;align-content:start}
+  .mitem{cursor:pointer;border:1px solid var(--line);border-radius:3px;padding:9px 11px;font-size:13px;
+    background:#23232b;transition:.1s;text-align:left;color:var(--txt);font:inherit}
+  .mitem:hover{background:#2b2b36;border-color:#4a4a5a}
+  .mitem.act{border-color:var(--blue);background:#123142}
+  .mitem.paired{border-color:#6d5bb5;background:#251f3a}
+  .mitem.ok{border-color:#2f7d55;background:#1d3a2c}
+  .mitem.no{border-color:#8a3a44;background:#3d2327}
+  .mitem .badge{font-family:var(--mono);font-size:10px;color:var(--dim);float:right}
+
+  /* tables */
+  .tables{display:flex;gap:14px;flex-wrap:wrap;margin:2px 0 14px}
+  table.dt{border-collapse:collapse;font-family:var(--mono);font-size:12px;background:#17171d}
+  table.dt caption{font-size:11px;color:#7fd3c4;padding-bottom:4px;text-align:left;font-family:inherit}
+  table.dt th,table.dt td{border:1px solid var(--line);padding:5px 12px;text-align:center}
+  table.dt th{background:#23232b;color:var(--amber);font-weight:600}
+  table.dt td{color:#c9c9d8}
+
+  /* feedback */
+  .fb{margin-top:14px;border-radius:4px;padding:12px 14px;border:1px solid var(--line);
+      background:#23232b;animation:fade .15s ease both}
+  .fb.good{border-color:#2f7d55;background:#1a2e24}
+  .fb.bad{border-color:#8a3a44;background:#2f1e22}
+  .fb .head{font-weight:600;font-size:13px;margin-bottom:5px;font-family:var(--mono)}
+  .fb.good .head{color:#6fcf9a} .fb.bad .head{color:#ef8f98}
+  .fb .ex{font-size:13px;color:#bfc7d6;line-height:1.7}
+  .fb .ex b{color:var(--amber)}
+  .fb .ex code{font-family:var(--mono);background:#16161c;padding:1px 5px;border-radius:2px;color:#9ad0ff}
+  .foot{margin-top:14px;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+
+  /* results */
+  .big-star{font-size:34px;letter-spacing:4px;font-family:var(--mono)}
+  .rows{display:grid;gap:0;margin:14px 0;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+  .row{display:flex;justify-content:space-between;gap:10px;padding:8px 12px;background:#23232b;
+       border-bottom:1px solid var(--line-soft);font-size:12.5px}
+  .row:last-child{border-bottom:none}
+  .row b{color:#9ad0ff;font-family:var(--mono);font-weight:600}
+  ul.wrongs{margin:5px 0 0;padding-left:16px;font-size:12px;color:#e0a6ae;line-height:1.7}
+  .rank{font-size:22px;font-weight:600;color:var(--gold);font-family:var(--mono);letter-spacing:1px}
+  .shake{animation:shake .35s}
+  @keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(5px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+
+  @media(max-width:820px){
+    .rail{display:none}
+    .doc-body{padding:14px 12px 40px}
+    .qtext{font-size:15.5px}
+    .match{grid-template-columns:1fr}
+    .tb-sub{display:none}
+    .tb-title{white-space:nowrap}
+    .tb-conn{font-size:10.5px}
+    .statusbar{font-size:10px}
+    .sb-item{padding:0 8px}
+    .screen{margin:0}
+    .statusbar .sb-item:nth-child(3),
+    .statusbar .sb-item:nth-child(4){display:none}
+  }
+  @media(max-width:600px){
+    .titlebar{padding:0 10px;gap:8px}
+    .tb-conn{max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .hud{gap:8px}
+    .hud .grow{order:3;flex-basis:100%;margin-top:2px}
+    .hearts{font-size:13px}
+    .pill{font-size:10.5px;padding:3px 8px}
+    .tabstrip .tab-act{padding:0 8px;font-size:10.5px}
+    .tab{padding:0 10px;font-size:11px}
+    .card{padding:14px}
+    .qtext{font-size:15px}
+    .opt > span:last-child{padding:9px 11px;font-size:13.5px}
+    .opt .k{flex-basis:28px}
+    .codewrap{font-size:11.5px}
+    .cline .ln{flex-basis:28px;padding-right:8px;margin-right:8px}
+    .stat{min-width:0;padding:8px 10px}
+    .stat b{font-size:16px}
+    .map{grid-template-columns:1fr}
+  }
+  /* 键盘焦点、窄屏溢出与减少动态效果 */
+  :focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+  .app-shell{height:100dvh}
+  .tab{min-width:0}.tab #tablabel{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tables{max-width:100%;overflow-x:auto}
+  .tok{touch-action:manipulation}
+  @media(max-width:600px){
+    .map{grid-template-columns:minmax(0,1fr)}
+    .tb-title{font-size:11px}.win-dots{display:none}
+    .statusbar .sb-item{padding:0 5px;font-size:10px}
+    .card,.qtext,.mitem{overflow-wrap:anywhere}
+  }
+  @media(prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <header class="titlebar">
+    <span class="win-dots"><i></i><i></i><i></i></span>
+    <span class="tb-title">DB Quest</span>
+    <span class="tb-sub">— 数据库基础及应用 · 闯关实例</span>
+    <span class="tb-sp"></span>
+    <span class="tb-conn"><i class="live"></i>localhost\DB_Quest</span>
+  </header>
+  <div class="workspace">
+    <aside class="rail" id="rail"></aside>
+    <main class="doc">
+      <div class="tabstrip">
+        <div class="tab"><span class="tab-ico">▤</span><span id="tablabel">欢迎</span></div>
+        <span class="tab-sp"></span>
+        <button class="tab-act" onclick="showMap()">概览</button>
+        <button class="tab-act" onclick="wrongBook()">错题集</button>
+        <button class="tab-act" onclick="howto()">说明</button>
+      </div>
+      <div class="doc-body" id="app"></div>
+    </main>
+  </div>
+  <footer class="statusbar" id="statusbar"></footer>
+</div>
+
+<script>
+/* =========================================================================
+   数据库闯关 · DB Quest
+   题库源自《数据库基础及应用》第3–9章习题 + 数据库原理课件（绪论、关系模型）
+   ========================================================================= */
+
+const LEVELS = [
+/* ================= 第 1 关 ================= */
+{ key:'L1', icon:'🏛', name:'入口大厅', chapter:'第1章 绪论', accent:'#22d3ee',
+  desc:'数据库的三个世界：DB / DBMS / DBS，以及三级模式两级映像。',
+  questions:[
+  {t:'tf', tag:'数据库基本概念', q:`数据库（DB）是按一定的数据模型组织、描述并存储在计算机内，有组织、可共享的数据集合。`, ans:true,
+   ex:`数据库是<b>按一定的数据模型组织、描述和存储的，有组织的、可共享的数据集合</b>。`},
+  {t:'single', tag:'DBMS', q:`位于用户与操作系统之间、负责数据定义与数据操纵的那一层软件是？`,
+   opts:[`数据库（DB）`,`数据库管理系统（DBMS）`,`数据库系统（DBS）`,`数据库管理员（DBA）`], ans:1,
+   ex:`DBMS 是位于<b>用户与操作系统之间的一层数据管理软件</b>，提供 DDL（定义）与 DML（操纵）等功能。`},
+  {t:'single', tag:'DBS 组成', q:`下列不属于数据库系统（DBS）组成部分的是？`,
+   opts:[`数据库 DB`,`数据库管理系统 DBMS`,`应用程序、DBA 与用户`,`CPU 调度器与打印机驱动`], ans:3,
+   ex:`DBS = 数据库 + DBMS + 应用系统 + DBA/用户。操作系统层面的调度、驱动不属于 DBS 的组成范畴。`},
+  {t:'single', tag:'数据管理发展', q:`数据管理技术的发展三个阶段依次是？`,
+   opts:[`人工管理 → 文件系统 → 数据库系统`,`文件系统 → 人工管理 → 数据库系统`,`数据库系统 → 文件系统 → 人工管理`,`人工管理 → 数据库系统 → 文件系统`], ans:0,
+   ex:`顺序为<b>人工管理阶段 → 文件系统阶段 → 数据库系统阶段</b>。`},
+  {t:'single', tag:'文件系统阶段', q:`下列哪一项<b>不是</b>文件系统阶段的缺点？`,
+   opts:[`数据高度冗余`,`数据共享困难`,`数据与程序缺乏独立性`,`数据由 DBMS 统一管理控制`], ans:3,
+   ex:`“由 DBMS 统一管理控制”是<b>数据库系统阶段</b>的特点。文件系统阶段的三大缺点是：数据冗余、共享困难、缺乏独立性。`},
+  {t:'multi', tag:'三级模式', q:`数据库系统的三级模式结构包括下列哪些？（多选）`,
+   opts:[`外模式`,`概念模式（模式）`,`内模式`,`时间模式`], ans:[0,1,2],
+   ex:`三级模式 = <b>外模式（子模式/用户模式）＋ 概念模式（模式）＋ 内模式（存储模式）</b>。`},
+  {t:'single', tag:'三级模式数量', q:`一个数据库可以有 ____ 个模式、____ 个内模式、____ 个外模式。`,
+   opts:[`多个 / 多个 / 多个`,`一个 / 一个 / 多个`,`一个 / 多个 / 一个`,`三个 / 三个 / 三个`], ans:1,
+   ex:`一个数据库<b>只有一个模式、一个内模式</b>，但可以有<b>多个外模式</b>（每个用户一个视图）。`},
+  {t:'single', tag:'两级映像', q:`外模式/模式映像保证数据的 ____；模式/内模式映像保证数据的 ____。`,
+   opts:[`逻辑独立性 / 物理独立性`,`物理独立性 / 逻辑独立性`,`完整性 / 安全性`,`安全性 / 完整性`], ans:0,
+   ex:`外模式/模式映像保证<b>逻辑独立性</b>；模式/内模式映像保证<b>物理独立性</b>。`},
+  {t:'single', tag:'视图与外模式', q:`在关系数据库中，视图（View）对应三级模式中的哪一层（）`,
+   opts:[`外模式`,`概念模式`,`内模式`,`存储模式`], ans:0,
+   ex:`教材第4章明确：<b>视图属于外模式</b>，基本表属于模式，存储文件与索引属于内模式。`},
+  {t:'single', tag:'DBMS 功能', q:`下列不属于 DBMS 主要功能的是？`,
+   opts:[`数据定义（DDL）`,`数据操纵（DML）`,`数据库的运行管理与维护`,`编译高级语言源程序`], ans:3,
+   ex:`DBMS 的功能：数据定义、数据操纵、运行管理（安全/完整/并发/恢复）、建立与维护。编译高级语言源码属于编译器的工作。`},
+  {t:'single', tag:'数据模型', q:`数据库领域中最常用的三种数据模型是（）`,
+   opts:[`层次模型、网状模型、关系模型`,`关系模型、对象模型、文档模型`,`网状模型、键值模型、图模型`,`层次模型、面向对象模型、半结构化模型`], ans:0,
+   ex:`传统三大数据模型：<b>层次模型、网状模型、关系模型</b>，其中关系模型目前应用最广。`}
+]},
+
+/* ================= 第 2 关 ================= */
+{ key:'L2', icon:'🧮', name:'关系矩阵室', chapter:'第2章 关系数据模型', accent:'#a78bfa',
+  desc:'域、笛卡尔积、各种“码”、三大完整性，以及关系代数运算。',
+  questions:[
+  {t:'tf', tag:'关系的性质', q:`关系中的每一个分量都必须是原子值，即不可再分的数据项。`, ans:true,
+   ex:`这是关系的 6 条基本性质之一：<b>分量必须取原子值</b>，不允许“表中套表”。`},
+  {t:'single', tag:'关系的性质', q:`关于关系的性质，下列说法<b>错误</b>的是？`,
+   opts:[`列是同质的，来自同一个域`,`列的次序可以任意交换`,`行的次序不能任意交换`,`任意两个元组不能完全相同`], ans:2,
+   ex:`区分元组靠主码而不是行序，因此<b>行的次序也可以任意交换</b>。`},
+  {t:'single', tag:'候选码', q:`能唯一标识一个元组、且不含多余属性的属性（组）称为？`,
+   opts:[`超码`,`候选码`,`主码`,`外码`], ans:1,
+   ex:`候选码 = 能唯一标识元组且<b>不含多余属性</b>的属性组，即“最小的超码”。`},
+  {t:'single', tag:'主码', q:`一个关系有多个候选码时，被选中用于检索、插入、删除等操作的候选码称为？`,
+   opts:[`主码`,`全码`,`外码`,`超码`], ans:0,
+   ex:`主码：从多个候选码中<b>选定一个</b>作为操作变量；一个关系<b>有且只有一个主码</b>。`},
+  {t:'single', tag:'外码', q:`设 F 是基本关系 R 的属性组，但不是 R 的码；若 F 与基本关系 S 的主码相对应，则 F 是 R 的？`,
+   opts:[`外码`,`候选码`,`主码`,`超码`], ans:0,
+   ex:`F 即 R 的<b>外码</b>；此时 R 称参照关系，S 称被参照关系。`},
+  {t:'single', tag:'关系模式', q:`关系模式形式化表示为 R(U, D, dom, F)，其中 U 表示？`,
+   opts:[`关系名`,`组成该关系的属性名集合`,`属性所来自的域`,`属性间的依赖集合`], ans:1,
+   ex:`R 为关系名，<b>U 为属性名集合</b>，D 为属性所来自的域，dom 为属性向域的映像，F 为数据依赖集合。`},
+  {t:'multi', tag:'关系模型三要素', q:`关系模型由哪三部分组成？（多选）`,
+   opts:[`关系数据结构`,`关系操作集合`,`关系的完整性约束`,`关系的存储引擎`], ans:[0,1,2],
+   ex:`关系模型三要素：<b>数据结构 + 数据操作 + 完整性约束</b>。`},
+  {t:'single', tag:'两个不变性', q:`被称为关系“两个不变性”、必须由关系系统自动支持的是？`,
+   opts:[`实体完整性与参照完整性`,`参照完整性与用户定义完整性`,`实体完整性与用户定义完整性`,`以上都不是`], ans:0,
+   ex:`<b>实体完整性与参照完整性</b>是关系的两个不变性，由系统自动支持；用户定义完整性体现具体领域语义。`},
+  {t:'single', tag:'实体完整性', q:`实体完整性规则要求？`,
+   opts:[`主属性不能取空值`,`非主属性不能取空值`,`外码必须取空值`,`所有属性都不能为空`], ans:0,
+   ex:`实体完整性：<b>主属性（主码的每个属性）不能取空值</b>，而不仅是主码整体。`},
+  {t:'single', tag:'参照完整性', q:`参照完整性规则要求外码的取值？`,
+   opts:[`只能为空值`,`只能是某个主码值`,`为空值，或等于被参照关系中某元组的主码值`,`可以是任意值`], ans:2,
+   ex:`外码取值要么为<b>空值</b>，要么等于被参照关系中某个元组的主码值。`},
+  {t:'single', tag:'用户定义完整性', q:`规定“年龄在 18~60 之间”“性别只能取男或女”，这类约束属于？`,
+   opts:[`实体完整性`,`参照完整性`,`用户定义的完整性`,`事务完整性`], ans:2,
+   ex:`用户定义完整性针对具体应用语义，如取值范围、类型、精度、是否可空、函数依赖等。`},
+  {t:'single', tag:'基本运算', q:`下列<b>不属于</b>五种基本关系运算的是？`,
+   opts:[`并`,`差`,`笛卡尔积`,`交`], ans:3,
+   ex:`5 种基本运算是<b>并、差、笛卡尔积、选择、投影</b>；交、连接、除都可由它们导出。`},
+  {t:'single', tag:'选择与投影', q:`关系代数中 σ（选择）与 π（投影）分别对应 SQL 中的？`,
+   opts:[`WHERE 与 SELECT 列表`,`SELECT 列表与 WHERE`,`GROUP BY 与 ORDER BY`,`JOIN 与 UNION`], ans:0,
+   ex:`选择 σ 从行的角度筛选 → <b>WHERE</b>；投影 π 从列的角度取属性 → <b>SELECT 列表</b>。这正是教材第7章反复考的点。`},
+  {t:'single', tag:'集合运算', q:`关系 R 与 S 如下表，R ∩ S 的结果是？`,
+   tables:[{title:'R', cols:['A','B'], rows:[['a1','b1'],['a2','b2'],['a3','b3']]},
+           {title:'S', cols:['A','B'], rows:[['a2','b2'],['a3','b3'],['a4','b4']]}],
+   opts:[`{(a1,b1)}`,`{(a2,b2), (a3,b3)}`,`{(a1,b1), (a4,b4)}`,`{(a2,b2), (a3,b3), (a4,b4)}`], ans:1,
+   ex:`交运算取<b>既属于 R 又属于 S</b>的元组：(a2,b2)、(a3,b3)。`},
+  {t:'single', tag:'选择运算', q:`关系 R 如下表，σ<sub>B&gt;15</sub>(R) 的结果是？`,
+   tables:[{title:'R', cols:['A','B','C'], rows:[['a1','10','x'],['a2','20','y'],['a3','30','z']]}],
+   opts:[`{(a1,10,x)}`,`{(a2,20,y), (a3,30,z)}`,`{(a1,10,x), (a2,20,y)}`,`空关系`], ans:1,
+   ex:`选择运算按条件筛选<b>行</b>：保留 B&gt;15 的元组，即 (a2,20,y) 与 (a3,30,z)。`},
+  {t:'single', tag:'自然连接', q:`自然连接（Natural Join）的本质是？`,
+   opts:[`特殊的等值连接：按公共属性相等连接，并去掉重复的属性列`,`一般的笛卡尔积`,`按条件选择元组`,`按列进行投影`], ans:0,
+   ex:`自然连接是<b>同时从行和列角度</b>运算的特殊等值连接：比较公共属性且结果中<b>不保留重复列</b>。`},
+  {t:'single', tag:'自然连接退化', q:`当两个关系没有公共属性时，自然连接表现为？`,
+   opts:[`空关系`,`广义笛卡尔积`,`等值连接`,`无意义的操作`], ans:1,
+   ex:`若两个关系没有重复属性，自然连接就<b>转化为广义笛卡尔积</b>。`},
+  {t:'single', tag:'除运算', q:`除运算通常用来表达哪种语义的查询？`,
+   opts:[`“包含全部 / 所有”的查询`,`“至少有一个”的查询`,`“不存在”的查询`,`“去重”查询`], ans:0,
+   ex:`除运算用于<b>“查询……全部/所有……”</b>这类语义（例：选修了全部课程的学生）。`}
+]},
+
+/* ================= 第 3 关：概念设计 ================= */
+{ key:'L3', icon:'📐', name:'蓝图前厅', chapter:'第3章 数据库的概念设计', accent:'#f472b6',
+  desc:'需求分析 → E-R 模型：实体、属性、联系，以及概念设计的四步走。',
+  questions:[
+  {t:'single', tag:'数据字典', q:`在需求分析阶段，数据字典是对系统中（）`,
+   opts:[`数据的描述`,`处理的描述`,`功能的描述`,`数据与处理关系的描述`], ans:0,
+   ex:`数据字典（Data Dictionary）是<b>各类数据描述的集合</b>，即“关于数据的数据”。它描述数据项、数据结构、数据流、数据存储和处理过程。`},
+  {t:'single', tag:'数据流图', q:`数据流图（DFD）是（）`,
+   opts:[`程序流程图`,`反映用户业务活动的图`,`数据结构图`,`表示数据的流向和数据加工的图`], ans:3,
+   ex:`DFD 从<b>数据传递和加工</b>的角度描述系统，与程序流程无关。`},
+  {t:'single', tag:'设计阶段划分', q:`设计数据流图（DFD）属于数据库设计的哪个阶段？`,
+   opts:[`逻辑结构设计`,`概念结构设计`,`物理结构设计`,`需求分析`], ans:3,
+   ex:`DFD 与数据字典都是<b>需求分析阶段</b>的产物，用来刻画用户的信息需求。`},
+  {t:'single', tag:'设计阶段划分', q:`E-R 模型向关系模型转换的工作属于数据库设计的（）`,
+   opts:[`需求分析阶段`,`概念结构设计阶段`,`逻辑结构设计阶段`,`物理结构设计阶段`], ans:2,
+   ex:`概念设计产出 E-R 图（与 DBMS 无关），<b>逻辑设计</b>才把它转成 DBMS 支持的数据模型。`},
+  {t:'single', tag:'概念模型', q:`数据库设计中，概念模型（）`,
+   opts:[`依赖于计算机的硬件`,`依赖于 DBMS`,`独立于 DBMS`,`独立于计算机的硬件和 DBMS`], ans:3,
+   ex:`概念模型是现实世界到信息世界的第一级抽象，<b>独立于具体计算机硬件和 DBMS</b>，这样才能和用户交流。`},
+  {t:'single', tag:'概念设计结果', q:`概念结构设计的结果是（）`,
+   opts:[`关系模型`,`一个与 DBMS 无关的概念模型`,`数据字典`,`一个与 DBMS 有关的概念模型`], ans:1,
+   ex:`概念设计的结果是<b>与 DBMS 无关的概念模型</b>，通常用 E-R 图表示。`},
+  {t:'single', tag:'概念设计目标', q:`概念设计的主要目标是产生数据库概念结构，该结构主要反映（）`,
+   opts:[`DBA 管理信息的需求`,`数据库的维护需求`,`应用程序开发的需求`,`企业的信息需求`], ans:3,
+   ex:`概念结构面向<b>企业的信息需求</b>，而不是某个应用或某种 DBMS。`},
+  {t:'single', tag:'概念设计任务', q:`下面哪项任务<b>不是</b>数据库概念结构设计阶段的任务？`,
+   opts:[`局部 E-R 模型的设计`,`产生数据流图`,`总体 E-R 模型的设计`,`E-R 模型的设计`], ans:1,
+   ex:`数据流图属于<b>需求分析</b>；概念设计的任务是局部 E-R → 全局 E-R → 优化。`},
+  {t:'multi', tag:'概念设计方法', q:`设计概念结构的方法有哪几种？（多选）`,
+   opts:[`自顶向下`,`自低向上`,`由里向外`,`混合方法`], ans:[0,1,2,3],
+   ex:`教材给出四种：<b>自顶向下、自低向上、由里向外、混合方法</b>。设计 E-R 图一般采用<b>自低向上</b>：先局部、再集成、后优化。`},
+  {t:'multi', tag:'E-R 图组成', q:`E-R 图的基本组成要素包括？（多选）`,
+   opts:[`实体型（矩形）`,`属性（椭圆）`,`联系（菱形）`,`元组（椭圆）`], ans:[0,1,2],
+   ex:`E-R 图三要素：<b>矩形＝实体型、椭圆＝属性、菱形＝联系</b>，用无向边连接并标注联系类型（1、n、m）。`},
+  {t:'multi', tag:'局部 E-R 集成', q:`把局部 E-R 图集成为全局 E-R 图时，需要消除的冲突主要有哪几类？（多选）`,
+   opts:[`属性冲突`,`命名冲突`,`结构冲突`,`存储冲突`], ans:[0,1,2],
+   ex:`三类冲突：<b>属性冲突</b>（类型/取值范围不同）、<b>命名冲突</b>（同名异义、异名同义）、<b>结构冲突</b>（同一对象在不同局部图中抽象不同）。`},
+  {t:'single', tag:'属性分类', q:`在数据库中不存在、而可以通过其他属性推导出来的属性称为（）`,
+   opts:[`单值属性`,`基本属性`,`组合属性`,`派生属性`], ans:3,
+   ex:`<b>派生属性</b>的值可由其他属性算出（如“销售额 = 销售量 × 单价”），其值不存储；被依赖的属性称基属性。E-R 图中用<b>虚线</b>连接。`},
+  {t:'single', tag:'多值属性', q:`把多值属性转换为单值属性有两种方法：增加属性、增加实体。下列关于两者优劣的说法正确的是（）`,
+   opts:[`方法一（增加属性）更好，因为它不增加实体`,`方法二（增加实体）能更好地减少数据冗余，适合取值不定的情况`,`两种方法完全等价`,`两种方法都会增加数据冗余`], ans:1,
+   ex:`教材结论：<b>方法二（增加实体）能更好地减少数据冗余</b>，更适合较复杂、取值不确定的多值属性。方法一在取值个数固定时更方便。`},
+  {t:'tf', tag:'E-R 图基本元素', q:`在 E-R 图中，多值属性用双线椭圆表示，派生属性用虚线连接。`, ans:true,
+   ex:`教材记法：多值属性用<b>双线</b>与实体相连；派生属性用<b>虚线</b>与实体相连。`}
+]},
+
+/* ================= 第 4 关：逻辑设计 ================= */
+{ key:'L4', icon:'🔀', name:'逻辑转换舱', chapter:'第4章 数据库的逻辑设计', accent:'#60a5fa',
+  desc:'E-R 转关系模型的四条规则，加上建库、建表与视图。',
+  questions:[
+  {t:'single', tag:'逻辑设计任务', q:`逻辑结构设计阶段的核心任务是（）`,
+   opts:[`把概念模型转换为 DBMS 支持的数据模型并优化`,`收集用户需求`,`确定存储结构与存取方法`,`编写应用程序`], ans:0,
+   ex:`逻辑设计三步：概念模型 → 一般关系/层次/网状模型 → 特定 DBMS 支持的数据模型 → <b>优化</b>。`},
+  {t:'single', tag:'逻辑设计与 DBMS', q:`关于数据库逻辑设计，下列说法<b>错误</b>的是（）`,
+   opts:[`逻辑设计与特定的 DBMS 有关`,`逻辑设计与特定的 DBMS 无关`,`本质上是把概念结构转化为所选 DBMS 支持的数据模型`,`逻辑设计的结果是一组关系模式的集合`], ans:1,
+   ex:`逻辑设计<b>必须考虑具体 DBMS</b>（数据类型、约束能力都不同），所以“与 DBMS 无关”是错的——那是概念设计的特征。`},
+  {t:'single', tag:'1:n 转换', q:`如果两个实体之间的联系是 1:M，则实现该联系的方法是（）`,
+   opts:[`将两个实体转换为一个关系`,`将两个实体转换为两个关系，并分别加入对方的主码`,`将“1”端实体的主码放入“M”端实体转换的关系中`,`将“M”端实体的主码放入“1”端实体转换的关系中`], ans:2,
+   ex:`1:n 与 <b>n 端合并</b>：把 1 端的主码作为外码放进 n 端，n 端的主码仍是该关系的主码。这样既不增加关系，也不会冗余。`},
+  {t:'single', tag:'m:n 转换', q:`当两个实体之间的联系是 M:N 时，所建立的复合实体的主码是（）`,
+   opts:[`M 端实体的主码`,`M 端和 N 端主码的复合`,`N 端实体的主码`,`重新选取的属性`], ans:1,
+   ex:`m:n 联系<b>只能独立成一个关系模式</b>，其主码为<b>两端实体主码的组合</b>，联系自身的属性也放进来。`},
+  {t:'single', tag:'关系模式计数', q:`有 20 个不同的实体集，它们之间有 10 个二元联系，其中 4 个是 1:N 联系、6 个是 M:N 联系。按 E-R 转关系模型的规则，转换后的关系模式个数是（）`,
+   opts:[`20 个`,`24 个`,`26 个`,`30 个`], ans:2,
+   ex:`每个实体 → 1 个关系（20 个）；<b>1:N 可与 n 端合并，不新增</b>；<b>M:N 必须独立</b>（+6）。合计 20+6=<b>26</b>。`},
+  {t:'single', tag:'关系模式计数', q:`有 6 个不同实体集、9 个二元联系，其中 3 个 1:N、3 个 1:1、3 个 M:N。转换成关系模型的数目是（）`,
+   opts:[`6`,`9`,`12`,`15`], ans:1,
+   ex:`实体 6 个；1:1 可与任一端合并、1:N 与 n 端合并，都不新增；只有 <b>3 个 M:N 各需独立</b>。合计 6+3=<b>9</b>。`},
+  {t:'multi', tag:'1:1 转换', q:`一个 1:1 联系转换为关系模型时，可以采用哪些方式？（多选）`,
+   opts:[`转换为一个独立的关系模式，两端的主码都是候选码`,`与任意一端对应的关系模式合并`,`只能独立成一个关系模式，不能合并`,`必须拆成两个新关系模式`], ans:[0,1],
+   ex:`1:1 有两种做法：<b>独立成关系模式</b>（两端主码各为候选码），或<b>与任意一端合并</b>（把另一端主码加进来）。`},
+  {t:'single', tag:'关系模式优化', q:`优化关系模式常用的方法是（）`,
+   opts:[`垂直分割和水平分割`,`增加冗余列`,`删除所有外码`,`全部合并成一张表`], ans:0,
+   ex:`教材第4章：根据应用需要对关系模式进行<b>垂直分割</b>（拆列，把常用列放一起）和<b>水平分割</b>（拆行，按取值分组）。`},
+  {t:'single', tag:'视图本质', q:`视图是一个“虚表”，它的构造基于（）`,
+   opts:[`基本表`,`视图`,`基本表或视图`,`数据字典`], ans:2,
+   ex:`视图可由<b>一个或多个基本表（或其他视图）</b>导出，数据库中只存储视图的<b>定义</b>，不存数据。`},
+  {t:'single', tag:'视图与外模式', q:`在关系数据库管理系统中，创建的视图在数据库三层结构中属于（）`,
+   opts:[`外模式`,`存储模式`,`内模式`,`模式`], ans:0,
+   ex:`<b>视图＝外模式</b>，基本表＝模式，存储文件与索引＝内模式。`},
+  {t:'single', tag:'基本表与模式', q:`在关系数据库管理系统中，创建的基本表在数据库三层结构中属于（）`,
+   opts:[`外模式`,`存储模式`,`内模式`,`模式`], ans:3,
+   ex:`基本表是实际存储数据的逻辑表示，属于<b>模式（概念模式）</b>一级。`},
+  {t:'single', tag:'视图的作用', q:`“视图”可用于数据库系统的（）`,
+   opts:[`完整性控制`,`安全性控制`,`一致性控制`,`并发性控制`], ans:1,
+   ex:`视图能限制用户只能看到部分行/列，是<b>安全性控制</b>的重要手段（教材第9章也强调这一点）。`},
+  {t:'single', tag:'系统数据库', q:`SQL Server 安装后会自动建立若干系统数据库。其中删除后不影响系统正常运行的是（）`,
+   opts:[`tempdb`,`master`,`model`,`msdb`], ans:0,
+   ex:`<b>tempdb</b> 存放临时表和临时对象，重启即重建，删除不影响系统。<b>master</b> 记录所有系统级信息，它不可用则 SQL Server 无法启动。`},
+  {t:'single', tag:'系统数据库', q:`在 SQL Server 中，若要使新建的数据库继承某些缺省设置，这些设置信息应存放在（）`,
+   opts:[`tempdb`,`master`,`model`,`msdb`], ans:2,
+   ex:`<b>model</b> 是创建用户数据库的<b>模板</b>，对 model 的修改会被之后新建的所有数据库继承。`},
+  {t:'single', tag:'表结构修改', q:`SQL 语言中，修改表结构（如增加列）的命令是（）`,
+   opts:[`UPDATE TABLE`,`MODIFY TABLE`,`ALTER TABLE`,`CHANGE TABLE`], ans:2,
+   ex:`<b>ALTER TABLE</b> 用于增加/修改/删除列与约束；改数据用 UPDATE，删表用 DROP TABLE。`},
+  {t:'tf', tag:'视图存储', q:`视图在数据库中只存储定义，不存储对应的数据。`, ans:true,
+   ex:`视图是虚表，数据库里保存的是<b>视图定义</b>；查询视图时系统把它转换为对基本表的查询。`},
+  {t:'code', tag:'视图·限制', q:`下面这条建视图的语句在 SQL Server 中执行会报错。是哪一行？`,
+   lines:[`CREATE VIEW v_emp`,`AS`,`    SELECT eno, ename, salary`,`    FROM emp`,`    WHERE salary > 3000`,`    ORDER BY salary DESC`],
+   ans:5,
+   ex:`错在<b>第 6 行 ORDER BY</b>。视图定义中<b>不能使用 ORDER BY 子句</b>（除非同时指定 TOP）。视图返回的是行集合，排序应在<b>查询视图时</b>再写：<code>SELECT * FROM v_emp ORDER BY salary DESC</code>。`}
+]},
+
+/* ================= 第 5 关：规范化 ================= */
+{ key:'L5', icon:'🔥', name:'范式熔炉', chapter:'第5章 数据库的规范化', accent:'#fbbf24',
+  desc:'函数依赖、候选码求解、1NF→4NF 的判定与分解。',
+  questions:[
+  {t:'single', tag:'函数依赖', q:`关系模式 R 中，X → Y 的语义是（）`,
+   opts:[`在 R 的任意一个关系中，不可能存在两个元组在 X 上相等而在 Y 上不等`,`R 的当前关系中 X 与 Y 的值相等`,`X 与 Y 完全无关`,`Y 决定 X`], ans:0,
+   ex:`定义：对 R 的<b>任意一个可能的关系</b>，都不存在两个元组在 X 上取值相同而 Y 上不同。注意是“任意关系”而非“当前关系”。`},
+  {t:'single', tag:'1NF', q:`第一范式（1NF）的要求是（）`,
+   opts:[`所有属性都是不可再分的基本数据项`,`消除部分函数依赖`,`消除传递函数依赖`,`每个决定因素都包含码`], ans:0,
+   ex:`1NF：<b>每个分量必须不可再分</b>（属性原子、值原子），这是关系最起码的要求。`},
+  {t:'single', tag:'2NF', q:`第二范式（2NF）是在 1NF 基础上消除什么？`,
+   opts:[`非主属性对码的部分函数依赖`,`传递函数依赖`,`多值依赖`,`全部函数依赖`], ans:0,
+   ex:`2NF：在 1NF 基础上，<b>消除非主属性对码的部分函数依赖</b>。`},
+  {t:'single', tag:'3NF', q:`规范化从 2NF 向 3NF 变换，消除的是（）`,
+   opts:[`主属性对候选键的部分函数依赖`,`主属性对候选键的传递函数依赖`,`非主属性对候选键的部分函数依赖`,`非主属性对候选键的传递函数依赖`], ans:3,
+   ex:`3NF 在 2NF 基础上再消除<b>非主属性对码的传递函数依赖</b>（部分依赖在 2NF 已消除）。`},
+  {t:'single', tag:'2NF 的必然性质', q:`任何一个满足 2NF 但不满足 3NF 的关系模式，都不存在（）`,
+   opts:[`主属性对候选键的部分依赖`,`非主属性对候选键的部分依赖`,`主属性对候选键的传递依赖`,`非主属性对候选键的传递依赖`], ans:1,
+   ex:`2NF 的定义就是“没有非主属性对码的部分依赖”，所以它<b>必然不存在</b>；而 3NF 缺的正是“非主属性对码的传递依赖”。`},
+  {t:'single', tag:'BCNF', q:`若关系模式 R 的每一个决定因素都包含码，则 R 满足（）`,
+   opts:[`1NF`,`2NF`,`3NF`,`BCNF`], ans:3,
+   ex:`BCNF：若 X→Y 且 Y⊄X，则 <b>X 必含有码</b>。它连主属性对码的部分/传递依赖也消除了。`},
+  {t:'single', tag:'4NF', q:`第四范式（4NF）要消除的是（）`,
+   opts:[`非平凡且非函数依赖的多值依赖`,`所有函数依赖`,`所有部分函数依赖`,`所有传递函数依赖`], ans:0,
+   ex:`4NF：对每个<b>非平凡多值依赖</b> X→→Y，X 都含有码。典型例子是 WSC（仓库,保管员,商品），需分解为 WS 与 WC。`},
+  {t:'single', tag:'无主属性', q:`若关系模式 R 中没有非主属性，则（）`,
+   opts:[`R 属于 2NF，但不一定属于 3NF`,`R 属于 3NF，但不一定属于 BCNF`,`R 属于 BCNF，但不一定属于 4NF`,`R 一定属于 4NF`], ans:1,
+   ex:`没有非主属性时，不存在“非主属性对码的部分/传递依赖”，故<b>必属 3NF</b>；但可能存在主属性对码的依赖，<b>未必 BCNF</b>。`},
+  {t:'single', tag:'候选码求解', q:`关系 R(P, Q, M, N)，F = {P→Q, Q→M}，R 的候选码是（）`,
+   opts:[`P`,`Q`,`PQ`,`PN`], ans:3,
+   ex:`P⁺={P,Q,M} 不含 N，所以码必须含 N；N 推不出任何属性。故候选码为 <b>PN</b>。`},
+  {t:'single', tag:'候选码求解', q:`关系 R(A, B, C, D)，F = {D→A, D→B}，R 的候选码是（）`,
+   opts:[`AD`,`BC`,`BD`,`CD`], ans:3,
+   ex:`D⁺={D,A,B} 缺 C，码必须含 C；C 推不出任何属性。故候选码为 <b>CD</b>（CD⁺ = A,B,C,D）。`},
+  {t:'single', tag:'范式判定', q:`关系模式 R(A,B,C,D)，F = {AD→B, B→C}，R 最高属于（）`,
+   opts:[`1NF`,`2NF`,`3NF`,`BCNF`], ans:1,
+   ex:`码为 AD。AD→B 是完全依赖；但 <b>AD→B→C</b>，C 对码 AD 存在<b>传递函数依赖</b>，所以只到 <b>2NF</b>。`},
+  {t:'single', tag:'范式判定', q:`关系模式 R(A,B,C,D)，F = {AB→C}，R 最高属于（）`,
+   opts:[`1NF`,`2NF`,`3NF`,`BCNF`], ans:0,
+   ex:`D 不能被任何属性决定，故码为 <b>ABD</b>；而 AB→C 中 AB 是码的真子集，C <b>部分依赖</b>于码，所以只到 <b>1NF</b>。`},
+  {t:'single', tag:'范式判定', q:`有关系：合同（合同号，用户号，用户名，用户地址），合同号唯一，且一个用户号对应一个用户名和地址。该关系最高属于（）`,
+   opts:[`1NF`,`2NF`,`3NF`,`BCNF`], ans:1,
+   ex:`码为合同号；<b>合同号→用户号→用户名/用户地址</b> 构成传递依赖，故只到 <b>2NF</b>。`},
+  {t:'single', tag:'范式判定', q:`学生关系 R（学号，姓名，系名称，系地址），每名学生属于一个系，每个系有一个地址。R 最高属于（）`,
+   opts:[`1NF`,`2NF`,`3NF`,`4NF`], ans:1,
+   ex:`码为学号，学号→系名称→系地址 是<b>传递依赖</b>，因此只满足 <b>2NF</b>。`},
+  {t:'single', tag:'分解要求', q:`关系模式规范化时，要求分解既具有无损连接性，又要（）`,
+   opts:[`保持函数依赖`,`消除所有属性`,`增加冗余`,`减少关系个数`], ans:0,
+   ex:`好的分解有两个标准：<b>无损连接性</b>（分解后自然连接能还原）与<b>保持函数依赖性</b>。`},
+  {t:'single', tag:'平凡函数依赖', q:`函数依赖 X → Y 中，若 Y ⊆ X，则称该函数依赖为（）`,
+   opts:[`平凡的函数依赖`,`非平凡的函数依赖`,`完全函数依赖`,`部分函数依赖`], ans:0,
+   ex:`Y ⊆ X 时为<b>平凡函数依赖</b>，它对任何关系都必然成立；规范化讨论的都是非平凡依赖。`},
+  {t:'match', tag:'范式配对', q:`把范式与它的判定条件连起来：`,
+   pairs:[{l:'1NF', r:`所有属性都是不可再分的基本数据项`},
+          {l:'2NF', r:`消除非主属性对码的部分函数依赖`},
+          {l:'3NF', r:`消除非主属性对码的传递函数依赖`},
+          {l:'BCNF', r:`每个决定因素都包含码`},
+          {l:'4NF', r:`消除非平凡且非函数依赖的多值依赖`}],
+   ex:`范式等级：<b>1NF ⊃ 2NF ⊃ 3NF ⊃ BCNF ⊃ 4NF</b>（后者更严格）。`}
+]},
+
+/* ================= 第 6 关：物理设计 ================= */
+{ key:'L6', icon:'💾', name:'存储机库', chapter:'第6章 数据库的物理设计', accent:'#2dd4bf',
+  desc:'存储结构、文件组织、索引与散列——把逻辑设计落到磁盘上。',
+  questions:[
+  {t:'single', tag:'物理结构', q:`数据库在物理设备上的存储结构与存取方法称为（）`,
+   opts:[`数据库的物理结构`,`数据库的逻辑结构`,`数据库的概念结构`,`数据库的模式`], ans:0,
+   ex:`物理结构即内模式，<b>依赖于给定的计算机系统和 DBMS</b>。`},
+  {t:'multi', tag:'物理设计内容', q:`确定数据库的物理结构，主要要确定哪些方面？（多选）`,
+   opts:[`数据的存储结构`,`数据的存取路径`,`数据的存放位置`,`系统配置`], ans:[0,1,2,3],
+   ex:`教材归纳四个方面：<b>存储结构、存取路径、存放位置、系统配置</b>。`},
+  {t:'multi', tag:'物理设计权衡', q:`确定数据库存储结构时，要综合考虑哪三方面因素？（多选）`,
+   opts:[`存取时间`,`存储空间利用率`,`维护代价`,`开发人员数量`], ans:[0,1,2],
+   ex:`物理设计的核心是三者权衡：<b>存取时间、存储空间利用率、维护代价</b>。`},
+  {t:'multi', tag:'存取方法', q:`常用的存取方法有三类，包括（）（多选）`,
+   opts:[`索引方法（如 B+ 树索引）`,`散列方法`,`聚簇方法`,`递归方法`], ans:[0,1,2],
+   ex:`三类存取方法：<b>索引方法（B+ 树）、散列方法、聚簇方法</b>。`},
+  {t:'multi', tag:'文件组织', q:`在文件中组织记录通常有哪几种方法？（多选）`,
+   opts:[`顺序文件组织`,`堆文件组织`,`散列文件组织`,`随机文件组织`], ans:[0,1,2],
+   ex:`三种基本文件组织：<b>顺序、堆、散列</b>。`},
+  {t:'multi', tag:'索引类型', q:`数据库系统中索引有两种基本的索引类型，它们是（）（多选）`,
+   opts:[`顺序索引`,`散列索引`,`聚集索引`,`唯一索引`], ans:[0,1],
+   ex:`基本类型按实现机制分：<b>顺序索引（按值排序）</b>与<b>散列索引（按哈希分桶）</b>。聚集/非聚集是按“是否与物理顺序一致”划分的另一种维度。`},
+  {t:'single', tag:'聚集索引', q:`搜索码指定的顺序与文件中记录的物理顺序相同的索引称为（）`,
+   opts:[`聚集索引`,`非聚集索引`,`散列索引`,`唯一索引`], ans:0,
+   ex:`<b>聚集索引（clustering index）</b>，也称主索引；顺序与物理顺序不同则称<b>非聚集索引</b>。`},
+  {t:'single', tag:'索引数量', q:`关于在关系上建立索引，下列说法正确的是（）`,
+   opts:[`索引越多越好，查询一定更快`,`索引数不能太多，因为更新时要维护索引，有代价`,`索引只影响查询，不影响更新`,`每个属性都必须建索引`], ans:1,
+   ex:`索引不是越多越好：<b>更新关系时要同步维护所有相关索引</b>，而且查找索引本身也有代价。`},
+  {t:'single', tag:'建索引', q:`SQL 中创建索引的正确语法是（）`,
+   opts:[`CREATE INDEX 索引名 ON 表名(属性列表)`,`CREATE INDEX ON 表名 索引名(属性列表)`,`ADD INDEX 索引名 TO 表名(属性列表)`,`MAKE INDEX 索引名 FOR 表名(属性列表)`], ans:0,
+   ex:`教材原文：<b>create index &lt;索引名&gt; on &lt;关系名&gt; (&lt;属性列表&gt;)</b>。`},
+  {t:'single', tag:'散列', q:`散列方法的主要思想是（）`,
+   opts:[`根据结点的关键码值，通过散列函数确定其存储地址`,`按关键码值排序后二分查找`,`把所有记录顺序存放`,`为每个属性建立 B+ 树`], ans:0,
+   ex:`散列以关键码 K 为自变量，用 <b>h(K)</b> 算出存储地址（散列地址），从而实现快速定位。`},
+  {t:'single', tag:'索引选择', q:`下列情况中，<b>最适合</b>建立索引的是（）`,
+   opts:[`经常在查询条件中出现的属性`,`取值很少、重复度极高的属性`,`从不参与查询的属性`,`经常被整表更新的属性`], ans:0,
+   ex:`教材给出三条原则：经常出现在<b>查询条件</b>、经常作为<b>聚集函数参数（MAX/MIN）</b>、经常出现在<b>连接条件</b>中的属性，适合建索引。`},
+  {t:'single', tag:'物理结构评价', q:`评价数据库物理结构的方法完全依赖于（）`,
+   opts:[`所选用的 DBMS`,`开发语言`,`操作系统版本`,`用户数量`], ans:0,
+   ex:`评价方法<b>完全依赖于所选用的 DBMS</b>，主要从存储空间、存取时间、维护代价三方面定量估算。`}
+]},
+
+/* ================= 第 7 关：数据操作 ================= */
+{ key:'L7', icon:'⌨️', name:'SQL 控制台', chapter:'第7章 数据库的数据操作', accent:'#4ade80',
+  desc:'SELECT 全套：条件、分组、连接、集合运算、嵌套查询与更新。',
+  questions:[
+  {t:'single', tag:'聚合函数与空值', q:`下列聚合函数中<b>不忽略</b>空值（NULL）的是（）`,
+   opts:[`SUM(列名)`,`MAX(列名)`,`COUNT(*)`,`AVG(列名)`], ans:2,
+   ex:`<b>COUNT(*)</b> 统计行数，空值行也算；而 SUM/AVG/MAX/MIN 与 COUNT(列名) 都会<b>跳过 NULL</b>。`},
+  {t:'single', tag:'空值判断', q:`SQL 中，下列涉及空值的操作<b>不正确</b>的是（）`,
+   opts:[`AGE IS NULL`,`AGE IS NOT NULL`,`AGE = NULL`,`NOT (AGE IS NULL)`], ans:2,
+   ex:`NULL 表示“未知”，不能用等号比较——<b>AGE = NULL 永远不成立</b>，必须用 <b>IS NULL</b>。`},
+  {t:'single', tag:'BETWEEN', q:`条件“年龄 BETWEEN 20 AND 30”表示（）`,
+   opts:[`包括 20 岁和 30 岁`,`不包括 20 岁和 30 岁`,`包括 20 岁但不包括 30 岁`,`包括 30 岁但不包括 20 岁`], ans:0,
+   ex:`BETWEEN … AND … 是<b>闭区间</b>，等价于 age&gt;=20 AND age&lt;=30，两端都包含。`},
+  {t:'single', tag:'SELECT 结果', q:`SQL 中，SELECT 语句的执行结果是（）`,
+   opts:[`属性`,`表`,`元组`,`数据库`], ans:1,
+   ex:`SELECT 的结果是<b>一张表（关系）</b>——这正是关系代数“运算结果仍为关系”的体现。`},
+  {t:'single', tag:'NOT IN', q:`在 SQL 中，与 NOT IN 等价的操作符是（）`,
+   opts:[`<>ALL`,`<>SOME`,`=SOME`,`=ALL`], ans:0,
+   ex:`x NOT IN (子查询) 等价于 <b>x &lt;&gt;ALL</b>；而 IN 等价于 =SOME（=ANY）。`},
+  {t:'single', tag:'HAVING', q:`SELECT 语句中，“HAVING 条件表达式”用来筛选满足条件的（）`,
+   opts:[`列`,`行`,`关系`,`分组`], ans:3,
+   ex:`WHERE 筛<b>行</b>（分组前），HAVING 筛<b>分组</b>（分组后）。`},
+  {t:'single', tag:'SQL 能力边界', q:`在基本 SQL 语言中，<b>不可以</b>实现的是（）`,
+   opts:[`定义视图`,`定义基本表`,`查询视图和基本表`,`并发控制`], ans:3,
+   ex:`并发控制由 DBMS 的<b>封锁机制</b>完成，不是 SQL 语句能直接实现的功能。`},
+  {t:'single', tag:'通配符', q:`部分匹配查询中，通配符“_”的正确叙述是（）`,
+   opts:[`代表多个字符`,`可以代表零个或多个字符`,`不能与“%”一同使用`,`代表一个字符`], ans:3,
+   ex:`<b>_ 代表任意一个字符</b>，<b>% 代表任意长度（含 0 个）的字符串</b>，两者可以混用。`},
+  {t:'single', tag:'子查询', q:`以下有关子查询的叙述中<b>不正确</b>的是（）`,
+   opts:[`子查询可向外部查询提供检索条件的值`,`子查询可以嵌套多层`,`子查询的结果是一个集合`,`子查询总是先于其外部查询执行`], ans:3,
+   ex:`<b>相关子查询</b>依赖外层元组，是“外层每取一行就执行一次”，并非总先执行；只有<b>不相关子查询</b>才先执行一次。`},
+  {t:'single', tag:'子查询执行次数', q:`对有 20 条记录的表 Student 进行<b>相关子查询</b>，该子查询大约执行多少次？`,
+   opts:[`1 次`,`20 次`,`21 次`,`400 次`], ans:1,
+   ex:`相关子查询与外层元组相关，<b>外层每行执行一次</b>，20 行就是 20 次。`},
+  {t:'single', tag:'子查询执行次数', q:`对有 20 条记录的表 Student 进行<b>不相关子查询</b>，该子查询执行多少次？`,
+   opts:[`1 次`,`20 次`,`21 次`,`400 次`], ans:0,
+   ex:`不相关子查询与外层无关，<b>只执行一次</b>，结果供外层反复使用。`},
+  {t:'multi', tag:'集合运算', q:`可以将多个查询结果进行组合的 SQL 集合运算符有（）（多选）`,
+   opts:[`UNION`,`INTERSECT`,`EXCEPT`,`JOIN`], ans:[0,1,2],
+   ex:`三个集合运算符：<b>UNION（并）、INTERSECT（交）、EXCEPT（差）</b>，要求两结果列数、类型兼容。JOIN 是连接，不是集合运算。`},
+  {t:'single', tag:'选择运算实现', q:`实现关系代数“选择”运算的 SQL 子句是（）`,
+   opts:[`SELECT`,`ORDER BY`,`FROM`,`WHERE`], ans:3,
+   ex:`<b>WHERE</b> 对应 σ（选行）；<b>SELECT</b> 对应 π（选列）。`},
+  {t:'single', tag:'投影运算实现', q:`实现关系代数“投影”运算的 SQL 子句是（）`,
+   opts:[`SELECT`,`ORDER BY`,`FROM`,`WHERE`], ans:0,
+   ex:`<b>SELECT 子句</b>指定要保留的属性列，对应投影 π。`},
+  {t:'single', tag:'视图查询', q:`以下有关视图查询的叙述中正确的是（）`,
+   opts:[`先查出视图所包含的数据，再对视图查询`,`直接对数据库中存储的视图数据查询`,`将对视图的查询转换为对相关基本表的查询`,`不能对基本表和视图进行连接操作`], ans:2,
+   ex:`视图是虚表、不存数据，DBMS 会把它<b>转换为对基本表的查询</b>。`},
+  {t:'single', tag:'外连接', q:`外连接与内连接的主要区别是（）`,
+   opts:[`外连接会保留未匹配的元组，并在缺失属性上填 NULL`,`外连接速度更快`,`外连接不需要连接条件`,`外连接只能用于两张表`], ans:0,
+   ex:`内连接只保留匹配成功的元组；<b>外连接保留未匹配的元组</b>并用 NULL 填充——左外保留左表、右外保留右表、全外两边都保留。`},
+  {t:'sql', tag:'SQL 拼装', q:`从 Employee 表中查询 job_id 字段并去掉重复值。请拼出完整 SQL 语句：`,
+   pool:[`SELECT`,`DISTINCT`,`job_id`,`FROM`,`Employee`,`ALL`,`WHERE`,`GROUP`],
+   sol:[`SELECT`,`DISTINCT`,`job_id`,`FROM`,`Employee`],
+   ex:`参考答案：<b>SELECT DISTINCT job_id FROM Employee;</b>`},
+  {t:'sql', tag:'SQL 拼装', q:`查询职工表中工资高于 2000 的职工姓名，并按工资降序排列。请拼出完整 SQL：`,
+   pool:[`SELECT`,`姓名`,`FROM`,`职工`,`WHERE`,`工资`,`>`,`2000`,`ORDER`,`BY`,`DESC`,`ASC`,`GROUP`,`工资`],
+   sol:[`SELECT`,`姓名`,`FROM`,`职工`,`WHERE`,`工资`,`>`,`2000`,`ORDER`,`BY`,`工资`,`DESC`],
+   ex:`参考答案：<b>SELECT 姓名 FROM 职工 WHERE 工资 &gt; 2000 ORDER BY 工资 DESC;</b>`}
+]},
+
+{ key:'L7B', icon:'🧪', name:'SQL 实战舱', chapter:'第7章 · 综合应用大题', accent:'#34d399',
+  desc:'三套真实业务库，像考试大题那样连续写出 SQL：建库→查询→统计→更新。',
+  questions:[
+  /* ---------- 场景一：教学管理库 ---------- */
+  {t:'sql', tag:'综合·COUNT', scene:`学生 S（<b>学号</b>，姓名，性别，出生年月，系编号）<br>教师 T（<b>教师编号</b>，姓名，性别，出生年月，职称，系编号）<br>系 D（<b>系编号</b>，系名称，系地址，系办电话）<br>课程 C（<b>课程编号</b>，课程名称，学分）<br>选课 SC（<b>学号，课程编号</b>，成绩）`,
+   q:`【教学管理库 · 第 1 步】统计学生总人数。请拼出 SQL 语句：`,
+   pool:[`SELECT`,`COUNT`,`(`,`*`,`)`,`FROM`,`S`,`AVG`,`WHERE`],
+   sol:[`SELECT`,`COUNT`,`(`,`*`,`)`,`FROM`,`S`],
+   ex:`参考答案：<b>SELECT COUNT(*) FROM S;</b>　COUNT(*) 统计的是行数，<b>包含含空值的行</b>；而 COUNT(列名) 会跳过该列为 NULL 的行。`},
+
+  {t:'sql', tag:'综合·单表条件', scene:`学生 S（<b>学号</b>，姓名，性别，出生年月，系编号）<br>教师 T（<b>教师编号</b>，姓名，性别，出生年月，职称，系编号）<br>系 D（<b>系编号</b>，系名称，系地址，系办电话）<br>课程 C（<b>课程编号</b>，课程名称，学分）<br>选课 SC（<b>学号，课程编号</b>，成绩）`,
+   q:`【教学管理库 · 第 2 步】查找“法律系”的系办电话。请拼出 SQL 语句：`,
+   pool:[`SELECT`,`系办电话`,`FROM`,`D`,`WHERE`,`系名称`,`=`,`'法律'`,`系地址`,`S`],
+   sol:[`SELECT`,`系办电话`,`FROM`,`D`,`WHERE`,`系名称`,`=`,`'法律'`],
+   ex:`参考答案：<b>SELECT 系办电话 FROM D WHERE 系名称 = '法律';</b>　只查一列就是投影（π），WHERE 就是选择（σ）。`},
+
+  {t:'sql', tag:'综合·GROUP BY', scene:`学生 S（<b>学号</b>，姓名，性别，出生年月，系编号）<br>教师 T（<b>教师编号</b>，姓名，性别，出生年月，职称，系编号）<br>系 D（<b>系编号</b>，系名称，系地址，系办电话）<br>课程 C（<b>课程编号</b>，课程名称，学分）<br>选课 SC（<b>学号，课程编号</b>，成绩）`,
+   q:`【教学管理库 · 第 3 步】统计每个系的教师人数（显示系编号和人数）。请拼出 SQL 语句：`,
+   pool:[`SELECT`,`系编号`,`,`,`COUNT`,`(`,`*`,`)`,`FROM`,`T`,`GROUP`,`BY`,`系编号`,`ORDER`,`S`,`D`],
+   sol:[`SELECT`,`系编号`,`,`,`COUNT`,`(`,`*`,`)`,`FROM`,`T`,`GROUP`,`BY`,`系编号`],
+   ex:`参考答案：<b>SELECT 系编号, COUNT(*) FROM T GROUP BY 系编号;</b>　按系编号分组后，COUNT(*) 统计每组行数。注意：SELECT 里的非聚合列必须出现在 GROUP BY 中。`},
+
+  {t:'sql', tag:'综合·UPDATE', scene:`学生 S（<b>学号</b>，姓名，性别，出生年月，系编号）<br>教师 T（<b>教师编号</b>，姓名，性别，出生年月，职称，系编号）<br>系 D（<b>系编号</b>，系名称，系地址，系办电话）<br>课程 C（<b>课程编号</b>，课程名称，学分）<br>选课 SC（<b>学号，课程编号</b>，成绩）`,
+   q:`【教学管理库 · 第 4 步】将“数据库原理”这门课的学分改为 4。请拼出 SQL 语句：`,
+   pool:[`UPDATE`,`C`,`SET`,`学分`,`=`,`4`,`WHERE`,`课程名称`,`=`,`'数据库原理'`,`INSERT`,`INTO`,`系名称`],
+   sol:[`UPDATE`,`C`,`SET`,`学分`,`=`,`4`,`WHERE`,`课程名称`,`=`,`'数据库原理'`],
+   ex:`参考答案：<b>UPDATE C SET 学分 = 4 WHERE 课程名称 = '数据库原理';</b>　<code>WHERE</code> 千万不能漏——漏了会把<b>所有课程</b>的学分都改成 4。`},
+
+  {t:'sql', tag:'综合·DELETE+LIKE', scene:`学生 S（<b>学号</b>，姓名，性别，出生年月，系编号）<br>教师 T（<b>教师编号</b>，姓名，性别，出生年月，职称，系编号）<br>系 D（<b>系编号</b>，系名称，系地址，系办电话）<br>课程 C（<b>课程编号</b>，课程名称，学分）<br>选课 SC（<b>学号，课程编号</b>，成绩）`,
+   q:`【教学管理库 · 第 5 步】删除 2003 级的学生记录（出生年月以 2003 开头）。请拼出 SQL 语句：`,
+   pool:[`DELETE`,`FROM`,`S`,`WHERE`,`出生年月`,`LIKE`,`'2003%'`,`DROP`,`=`,`'2003'`],
+   sol:[`DELETE`,`FROM`,`S`,`WHERE`,`出生年月`,`LIKE`,`'2003%'`],
+   ex:`参考答案：<b>DELETE FROM S WHERE 出生年月 LIKE '2003%';</b>　部分匹配用 LIKE：<b>% 代表任意多个字符</b>，_ 代表一个字符。删表结构要用 DROP TABLE，别混。`},
+
+  /* ---------- 场景二：业务员订单库 ---------- */
+  {t:'sql', tag:'综合·ORDER BY', scene:`业务员（<b>业务员编号</b>，姓名，性别，年龄，月薪）<br>订单（<b>订单号</b>，日期，客户编号，业务员编号，金额）<br>客户（<b>客户编号</b>，客户姓名，地址，类别）`,
+   q:`【业务员订单库 · 第 1 步】显示所有业务员的姓名和月薪，并按月薪降序排列。请拼出 SQL 语句：`,
+   pool:[`SELECT`,`姓名`,`,`,`月薪`,`FROM`,`业务员`,`ORDER`,`BY`,`月薪`,`DESC`,`ASC`,`GROUP`],
+   sol:[`SELECT`,`姓名`,`,`,`月薪`,`FROM`,`业务员`,`ORDER`,`BY`,`月薪`,`DESC`],
+   ex:`参考答案：<b>SELECT 姓名, 月薪 FROM 业务员 ORDER BY 月薪 DESC;</b>　ORDER BY 默认升序 ASC，降序必须显式写 DESC。`},
+
+  {t:'sql', tag:'综合·BETWEEN', scene:`业务员（<b>业务员编号</b>，姓名，性别，年龄，月薪）<br>订单（<b>订单号</b>，日期，客户编号，业务员编号，金额）<br>客户（<b>客户编号</b>，客户姓名，地址，类别）`,
+   q:`【业务员订单库 · 第 2 步】检索月薪在 1000 元到 2000 元之间的业务员的所有信息（要求用 BETWEEN）。请拼出 SQL 语句：`,
+   pool:[`SELECT`,`*`,`FROM`,`业务员`,`WHERE`,`月薪`,`BETWEEN`,`1000`,`AND`,`2000`,`>`,`<`,`OR`],
+   sol:[`SELECT`,`*`,`FROM`,`业务员`,`WHERE`,`月薪`,`BETWEEN`,`1000`,`AND`,`2000`],
+   ex:`参考答案：<b>SELECT * FROM 业务员 WHERE 月薪 BETWEEN 1000 AND 2000;</b>　BETWEEN 是<b>闭区间</b>，含 1000 和 2000 两端。`},
+
+  {t:'sql', tag:'综合·UPDATE 计算', scene:`业务员（<b>业务员编号</b>，姓名，性别，年龄，月薪）<br>订单（<b>订单号</b>，日期，客户编号，业务员编号，金额）<br>客户（<b>客户编号</b>，客户姓名，地址，类别）`,
+   q:`【业务员订单库 · 第 3 步】将所有业务员的月薪增加 10%。请拼出 SQL 语句：`,
+   pool:[`UPDATE`,`业务员`,`SET`,`月薪`,`=`,`月薪`,`*`,`1.1`,`10`,`+`,`FROM`],
+   sol:[`UPDATE`,`业务员`,`SET`,`月薪`,`=`,`月薪`,`*`,`1.1`],
+   ex:`参考答案：<b>UPDATE 业务员 SET 月薪 = 月薪 * 1.1;</b>　SET 右边可以引用<b>该行原来的列值</b>；乘 1.1 等于加 10%。没有 WHERE 表示作用于全表。`},
+
+  {t:'sql', tag:'综合·多聚合分组', scene:`业务员（<b>业务员编号</b>，姓名，性别，年龄，月薪）<br>订单（<b>订单号</b>，日期，客户编号，业务员编号，金额）<br>客户（<b>客户编号</b>，客户姓名，地址，类别）`,
+   q:`【业务员订单库 · 第 4 步】统计每个客户签定订单的数目和总金额（显示客户编号、订单数、总金额）。请拼出 SQL 语句：`,
+   pool:[`SELECT`,`客户编号`,`,`,`COUNT`,`(`,`*`,`)`,`,`,`SUM`,`(`,`金额`,`)`,`FROM`,`订单`,`GROUP`,`BY`,`客户编号`,`AVG`,`ORDER`,`DESC`],
+   sol:[`SELECT`,`客户编号`,`,`,`COUNT`,`(`,`*`,`)`,`,`,`SUM`,`(`,`金额`,`)`,`FROM`,`订单`,`GROUP`,`BY`,`客户编号`],
+   ex:`参考答案：<b>SELECT 客户编号, COUNT(*), SUM(金额) FROM 订单 GROUP BY 客户编号;</b>　多个聚合函数可以同时出现；分组列必须是客户编号，否则每个客户的统计会混在一起。`},
+
+  {t:'sql', tag:'综合·HAVING', scene:`业务员（<b>业务员编号</b>，姓名，性别，年龄，月薪）<br>订单（<b>订单号</b>，日期，客户编号，业务员编号，金额）<br>客户（<b>客户编号</b>，客户姓名，地址，类别）`,
+   q:`【业务员订单库 · 第 5 步】查询订单总金额超过 20000 的业务员编号。请拼出 SQL 语句：`,
+   pool:[`SELECT`,`业务员编号`,`FROM`,`订单`,`GROUP`,`BY`,`业务员编号`,`HAVING`,`SUM`,`(`,`金额`,`)`,`>`,`20000`,`WHERE`,`ORDER`,`DESC`],
+   sol:[`SELECT`,`业务员编号`,`FROM`,`订单`,`GROUP`,`BY`,`业务员编号`,`HAVING`,`SUM`,`(`,`金额`,`)`,`>`,`20000`],
+   ex:`参考答案：<b>SELECT 业务员编号 FROM 订单 GROUP BY 业务员编号 HAVING SUM(金额) &gt; 20000;</b>　筛选<b>分组结果</b>必须用 HAVING；WHERE 只能筛分组前的行，里面不能直接放聚合函数。`}
+]},
+
+/* ================= 第 8 关：应用开发 ================= */
+{ key:'L8', icon:'🔌', name:'应用工坊', chapter:'第8章 数据库应用设计与开发', accent:'#fb923c',
+  desc:'Web 界面、触发器、存储过程——让数据库真正跑起来。',
+  questions:[
+  {t:'single', tag:'触发器本质', q:`触发器是一种特殊类型的（）`,
+   opts:[`存储过程`,`视图`,`索引`,`约束`], ans:0,
+   ex:`触发器本质上是<b>一组特殊的存储过程</b>，与普通存储过程的区别在于：它<b>由事件自动触发</b>，不需显式调用。`},
+  {t:'single', tag:'触发器触发时机', q:`触发器会在下列哪种操作对指定表的数据进行修改时生效？`,
+   opts:[`只有 INSERT`,`只有 UPDATE`,`只有 DELETE`,`UPDATE、INSERT 或 DELETE`], ans:3,
+   ex:`触发器绑定在表的 <b>INSERT / UPDATE / DELETE</b> 事件上，满足条件时自动执行。`},
+  {t:'multi', tag:'触发器优点', q:`触发器的优点包括（）（多选）`,
+   opts:[`可用于实现复杂的完整性约束`,`可自动完成级联操作`,`由事件驱动、自动执行`,`可以提高磁盘容量`], ans:[0,1,2],
+   ex:`触发器可做复杂完整性检查、级联更新/删除、审计等；它与磁盘容量无关。`},
+  {t:'single', tag:'存储过程', q:`存储过程是（）`,
+   opts:[`一组预编译的 SQL 语句和可选控制流语句的集合，以一个名称存储在数据库中`,`一种特殊的索引`,`一张临时表`,`一段前端 JavaScript`], ans:0,
+   ex:`存储过程<b>预编译后存储在数据库内</b>，可带参数、可声明变量、可有条件执行，通过一次调用整体执行。`},
+  {t:'multi', tag:'存储过程优点', q:`使用存储过程的主要优点包括（）（多选）`,
+   opts:[`预编译执行，效率较高`,`封装重复任务，便于复用`,`减少网络传输（只传调用语句）`,`自动为表建立索引`], ans:[0,1,2],
+   ex:`存储过程：<b>预编译提效、封装复用、减少网络流量</b>；建索引是另一回事。`},
+  {t:'single', tag:'报表生成器', q:`报表生成器的作用是（）`,
+   opts:[`从数据库生成人们可读的概要报告`,`为表建立索引`,`备份数据库`,`编译 SQL 语句`], ans:0,
+   ex:`报表生成器把<b>查询、格式化、汇总统计</b>集成在一起，从数据库生成可读的概要报告。`},
+  {t:'single', tag:'Servlet', q:`通常 servlet 一词是指实现了特定接口的（）`,
+   opts:[`Java 程序`,`C 程序`,`SQL 脚本`,`HTML 页面`], ans:0,
+   ex:`Servlet 是<b>运行在服务器端的 Java 程序</b>，由部署它的容器控制生命周期。`},
+  {t:'single', tag:'ASP', q:`ASP 页面中内嵌的 VBScript 或 JavaScript 代码由（）运行`,
+   opts:[`浏览器端`,`服务器端`,`数据库引擎`,`操作系统内核`], ans:1,
+   ex:`服务器端脚本在页面发送到浏览器<b>之前</b>由服务器执行，执行结果生成 HTML 再拼进页面。`},
+  {t:'single', tag:'表格界面', q:`表格界面被广泛应用在（）`,
+   opts:[`通过预定义的查询向数据库输入数据和从数据库输出数据`,`编译源代码`,`绘制 E-R 图`,`管理操作系统进程`], ans:0,
+   ex:`表格界面是数据库应用最常见的前端形式：以表格呈现数据，支持录入与查询输出。`},
+  {t:'single', tag:'ADO', q:`VB 中使用 ADO 模型访问数据库，ADO 的核心作用是（）`,
+   opts:[`提供访问数据库的对象模型（连接、命令、记录集等）`,`代替 DBMS 存储数据`,`编译 SQL`,`设计 E-R 图`], ans:0,
+   ex:`ADO（ActiveX Data Objects）通过 <b>Connection / Command / Recordset</b> 等对象访问数据库，是应用与 DBMS 之间的编程接口。`},
+  {t:'code', tag:'触发器·事件', q:`下面这个触发器想实现“插入成绩时检查是否在 0~100 之间”，但有一行写错了。是哪一行？`,
+   lines:[`CREATE TRIGGER trg_grade`,`ON SC`,`FOR SELECT`,`AS`,`BEGIN`,`    IF EXISTS (SELECT * FROM inserted WHERE 成绩 < 0 OR 成绩 > 100)`,`        ROLLBACK TRANSACTION`,`END`],
+   ans:2,
+   ex:`错在<b>第 3 行 FOR SELECT</b>。触发器只能绑定在 <b>INSERT / UPDATE / DELETE</b> 三种事件上，没有 FOR SELECT。应改为 <code>FOR INSERT</code>（或 <code>AFTER INSERT</code>）。`},
+
+  {t:'code', tag:'触发器·回滚', q:`下面这个触发器想在成绩越界时阻止插入，但有一行写反了。是哪一行？`,
+   lines:[`CREATE TRIGGER trg_chk`,`ON SC`,`FOR INSERT`,`AS`,`BEGIN`,`    IF EXISTS (SELECT * FROM inserted WHERE 成绩 > 100)`,`        COMMIT TRANSACTION`,`END`],
+   ans:6,
+   ex:`错在<b>第 7 行 COMMIT TRANSACTION</b>。越界时应该<b>撤销</b>这次插入，必须用 <code>ROLLBACK TRANSACTION</code>；写成 COMMIT 反而把非法数据提交了，触发器等于白写。`},
+
+  {t:'code', tag:'触发器·虚拟表', q:`下面这个触发器想把新插入的选课记录写进日志表，但取错了表。是哪一行？`,
+   lines:[`CREATE TRIGGER trg_log`,`ON SC`,`AFTER INSERT`,`AS`,`BEGIN`,`    INSERT INTO SC_LOG(sno, cno)`,`    SELECT sno, cno FROM deleted`,`END`],
+   ans:6,
+   ex:`错在<b>第 7 行 FROM deleted</b>。AFTER INSERT 触发器里，<b>新插入的行在 inserted 表</b>；deleted 表存放的是删除或更新<b>之前</b>的旧行，插入时为 空。应改为 <code>FROM inserted</code>。`},
+
+  {t:'code', tag:'存储过程·参数', q:`下面这个存储过程想向 student 表插入一条记录，但执行时会报错。是哪一行？`,
+   lines:[`CREATE PROCEDURE ins_proc`,`    @sno CHAR(10),`,`    @sname VARCHAR(20),`,`    @sex CHAR(2) = '男'`,`AS`,`BEGIN`,`    INSERT INTO student(sno, sname, sex)`,`    VALUES (@sno, @sname)`,`END`],
+   ans:7,
+   ex:`错在<b>第 8 行</b>：INSERT 指定了 <b>3 个列</b> (sno, sname, sex)，VALUES 却只给了 <b>2 个值</b>，列数与值数不匹配。应写成 <code>VALUES (@sno, @sname, @sex)</code>。`},
+
+  {t:'code', tag:'存储过程·变量', q:`下面这个存储过程想按学号查某个学生的姓名和出生日期，但永远查不到结果。是哪一行？`,
+   lines:[`CREATE PROCEDURE query_proc`,`    @sno CHAR(10)`,`AS`,`BEGIN`,`    SELECT sname, birthday`,`    FROM student`,`    WHERE sno = 'sno'`,`END`],
+   ans:6,
+   ex:`错在<b>第 7 行 WHERE sno = 'sno'</b>。加上单引号后 <code>'sno'</code> 就变成了<b>字符串常量</b>，等于在找学号恰好是 “sno” 的学生。参数应写成 <code>@sno</code>。`}
+]},
+
+/* ================= 第 9 关：管理 ================= */
+{ key:'L9', icon:'🛡', name:'守护核心', chapter:'第9章 数据库管理', accent:'#fb7185',
+  desc:'安全性、事务 ACID、并发与封锁、备份恢复、完整性。',
+  questions:[
+  {t:'single', tag:'安全性', q:`数据库的安全性是为了防止（）`,
+   opts:[`非法用户的非法操作造成的数据泄漏、更改或破坏`,`错误数据输入`,`数据冗余`,`程序缺陷`], ans:0,
+   ex:`安全性 = 保护数据库，防止<b>非法使用</b>造成数据泄漏、更改或破坏；而完整性管的是“数据是否正确”。`},
+  {t:'single', tag:'完整性', q:`数据库的完整性是指数据的（）`,
+   opts:[`正确性、有效性和相容性`,`保密性、可用性和可审计性`,`独立性和共享性`,`原子性和持久性`], ans:0,
+   ex:`教材定义：完整性 = <b>正确性（合法）+ 有效性（在有效范围内）+ 相容性（同一事实的数据一致）</b>。`},
+  {t:'single', tag:'授权', q:`SQL 的 GRANT 和 REVOKE 语句用于数据库的（）`,
+   opts:[`安全性控制`,`一致性控制`,`完整性控制`,`并发控制`], ans:0,
+   ex:`<b>GRANT 授权、REVOKE 收回权限</b>，属于自主存取控制，是安全性控制的核心手段。`},
+  {t:'single', tag:'视图与安全', q:`利用视图可以实现数据库的（）`,
+   opts:[`安全性控制`,`并发控制`,`故障恢复`,`查询优化`], ans:0,
+   ex:`视图让用户只能看到授权的行/列，是<b>安全性控制</b>的重要机制。`},
+  {t:'single', tag:'事务原子性', q:`事务“要么不做，要么全做”的性质称为事务的（）`,
+   opts:[`持久性`,`隔离性`,`一致性`,`原子性`], ans:3,
+   ex:`<b>原子性（Atomicity）</b>：事务是不可分割的工作单元，要么全部完成，要么全部撤销。`},
+  {t:'multi', tag:'事务 ACID', q:`事务的 ACID 特性指下列哪些？（多选）`,
+   opts:[`原子性（Atomicity）`,`一致性（Consistency）`,`隔离性（Isolation）`,`持久性（Durability）`], ans:[0,1,2,3],
+   ex:`ACID = <b>原子性、一致性、隔离性、持久性</b>。持久性由 DBMS 的<b>恢复子系统</b>（日志 + 重做）保证。`},
+  {t:'single', tag:'并发控制', q:`在数据库系统中，利用封锁机制实现（）`,
+   opts:[`完整性控制`,`安全性控制`,`一致性控制`,`并发控制`], ans:3,
+   ex:`封锁是<b>并发控制</b>的主要技术（另有时间戳、乐观控制法）。并发控制保证事务的<b>隔离性</b>。`},
+  {t:'multi', tag:'并发问题', q:`数据库的并发操作通常会导致哪三类问题？（多选）`,
+   opts:[`丢失更新`,`不一致分析（不可重复读）`,`读“脏”数据`,`磁盘碎片`], ans:[0,1,2],
+   ex:`并发三大问题：<b>丢失更新、不一致分析、读脏数据</b>。`},
+  {t:'single', tag:'脏数据', q:`在数据库系统中，“脏数据”是指一个事务读了另一个事务（）`,
+   opts:[`已更新的数据`,`已撤销的数据`,`未提交的数据`,`未刷新的数据`], ans:2,
+   ex:`读脏数据 = 读到别的事务<b>尚未提交</b>、之后可能被回滚的数据。`},
+  {t:'single', tag:'X 锁', q:`如果事务 T 获得数据项 Q 上的 X 锁，则 T 对 Q（）`,
+   opts:[`不能读不能写`,`只能读不能写`,`不能读只能写`,`既能读又能写`], ans:3,
+   ex:`<b>X 锁（排它锁）</b>：持有者可读可写，其他事务不能再加任何锁。<b>S 锁（共享锁）</b>：持有者只能读，其他事务可再加 S 锁、不能加 X 锁。`},
+  {t:'single', tag:'S 锁', q:`如果事务 T 获得了数据对象 Q 上的 S 锁，则其他事务在 Q 上（）`,
+   opts:[`可加 X 锁`,`可加 S 锁`,`可加任何锁`,`不能加任何锁`], ans:1,
+   ex:`S 锁之间<b>相容</b>，所以别的读事务还能加 S 锁；但 S 锁与 X 锁<b>不相容</b>，不能加 X 锁。`},
+  {t:'single', tag:'活锁', q:`在加锁协议中规定“先申请先服务”的原则，可以避免数据库系统出现（）`,
+   opts:[`活锁`,`死锁`,`读-写冲突`,`写-写冲突`], ans:0,
+   ex:`<b>活锁</b>：某事务不断被后来者“插队”而永远等待。用<b>先来先服务</b>可避免。`},
+  {t:'single', tag:'死锁', q:`事务等待图中若存在回路，则表示系统中出现了（）`,
+   opts:[`死锁`,`活锁`,`脏读`,`丢失更新`], ans:0,
+   ex:`并发控制子系统周期性生成<b>事务等待图</b>，发现<b>回路</b>即判定为死锁，然后选择一个牺牲事务撤销。`},
+  {t:'single', tag:'两段锁协议', q:`以下关于事务调度和封锁的描述中，正确的是（）`,
+   opts:[`遵守两段锁协议的并发事务一定是可串行化的`,`可串行化的并发事务一定遵守两段锁协议`,`遵守两段锁协议的并发事务不一定是可串行化的`,`遵守两段锁协议的并发事务一定不会产生死锁`], ans:0,
+   ex:`两段锁协议（扩展阶段只加锁、收缩阶段只解锁）是<b>可串行化的充分条件</b>，但它<b>不能避免死锁</b>。`},
+  {t:'single', tag:'事务日志', q:`下列<b>没有</b>保存在事务日志中的是（）`,
+   opts:[`所有读取数据库的操作`,`数据更新前的值`,`数据更新后的值`,`事务开始与终止的信息`], ans:0,
+   ex:`日志记录的是<b>更新</b>（前像/后像）与事务的开始/提交/回滚标记，<b>读操作不记</b>。`},
+  {t:'single', tag:'日志用途', q:`数据库系统中，日志文件主要用于（）`,
+   opts:[`保障事务的并发性`,`保障数据的安全性`,`检测系统的死锁`,`数据库故障的恢复`], ans:3,
+   ex:`日志是<b>恢复</b>的基础：用 UNDO 撤销未提交事务，用 REDO 重做已提交但未落盘的事务。`},
+  {t:'single', tag:'增量转储', q:`只转储上次转储后变化的数据，这种转储方式称为（）`,
+   opts:[`海量转储`,`增量转储`,`静态转储`,`日志转储`], ans:1,
+   ex:`按转储范围分：<b>海量转储（全量）</b>与<b>增量转储</b>；按转储时系统状态分：静态转储与动态转储。`}
+]},
+
+/* ================= BOSS ================= */
+{ key:'BOSS', icon:'👑', name:'数据之核 · BOSS', chapter:'综合挑战', accent:'#fcd34d', boss:true,
+  desc:'九章考点混合出题，检验你能否把知识连成一张网。',
+  questions:[
+  {t:'single', tag:'E-R 转关系', q:`三个实体之间有一个 m:n:p 的多元联系，转换为关系模型时应（）`,
+   opts:[`转换为一个独立的关系模式，主码为三个实体主码的组合`,`与任意一个实体合并`,`转换为三个关系模式`,`忽略该联系`], ans:0,
+   ex:`<b>三个及以上的多元联系只能独立成一个关系模式</b>，主码为各实体主码的组合，联系自身的属性一并放入。`},
+  {t:'single', tag:'范式综合', q:`关系 R(A,B,C,D,E)，F = {A→B, B→C, D→E}，R 的候选码是（）`,
+   opts:[`A`,`AD`,`ABD`,`ACD`], ans:1,
+   ex:`A⁺={A,B,C}，D⁺={D,E}，两者都不含对方；<b>AD⁺ = {A,B,C,D,E}</b>，故候选码为 AD。`},
+  {t:'single', tag:'关系代数↔SQL', q:`关系代数式 π<sub>姓名</sub>(σ<sub>年龄&gt;20</sub>(学生)) 大致对应哪条 SQL？`,
+   opts:[`SELECT 姓名 FROM 学生 WHERE 年龄>20;`,`SELECT * FROM 学生 WHERE 年龄>20;`,`SELECT 年龄 FROM 学生 WHERE 姓名>20;`,`SELECT 姓名,年龄 FROM 学生;`], ans:0,
+   ex:`先 σ 筛行（WHERE 年龄&gt;20），再 π 取列（SELECT 姓名）。`},
+  {t:'single', tag:'索引选择', q:`某表更新极其频繁，且经常按“状态”列（只有 3 种取值）查询。关于索引，最合理的判断是（）`,
+   opts:[`在状态列建索引，因为查询频繁`,`不宜在状态列建索引：区分度太低，且更新维护代价高`,`必须在每一列都建索引`,`索引与更新频率无关`], ans:1,
+   ex:`区分度低（只有 3 种值）的列建索引收益很小，而<b>高频更新还要不断维护索引</b>，得不偿失。教材明确：索引不是越多越好。`},
+  {t:'single', tag:'视图与外模式', q:`某用户只能查看“职工”表中本部门的记录。用数据库对象实现这一要求，最合适的是（）`,
+   opts:[`为该用户建立一个带部门条件的视图，并只授予该视图的查询权`,`给该用户授予整张表的 SELECT 权限`,`建立索引`,`建立触发器`], ans:0,
+   ex:`视图 + 授权是标准的<b>安全性控制</b>组合：用户只看得到视图里的行，接触不到基表。`},
+  {t:'single', tag:'事务与封锁', q:`事务 T1 封锁了 R1，T2 封锁了 R2；随后 T1 申请 R2、T2 申请 R1。系统处于（）`,
+   opts:[`活锁`,`死锁`,`丢失更新`,`读脏数据`], ans:1,
+   ex:`双方各持一把锁、又都在等对方的锁，形成<b>循环等待 → 死锁</b>。`},
+  {t:'single', tag:'范式综合', q:`关系 W(工号, 日期, 姓名, 工种, 定额, 超额, 车间, 车间主任)，码为(工号, 日期)，且“姓名、工种”只依赖工号。该模式最高属于（）`,
+   opts:[`1NF`,`2NF`,`3NF`,`BCNF`], ans:0,
+   ex:`存在非主属性对码的<b>部分函数依赖</b>（工号 ⊂ 码），故只满足 <b>1NF</b>。要分解消除部分依赖才能到 2NF。`},
+  {t:'single', tag:'触发器', q:`若要实现“插入成绩时，若成绩不在 0~100 之间则回滚该插入”，最合适的数据库对象是（）`,
+   opts:[`视图`,`索引`,`触发器`,`存储过程`], ans:2,
+   ex:`触发器由 <b>INSERT 事件自动触发</b>，可在其中判断取值并 ROLLBACK——这正是教材第8章的典型例题。`},
+  {t:'single', tag:'设计阶段', q:`“把 E-R 图转换为关系模式，并对关系模式做规范化”属于数据库设计的（）`,
+   opts:[`需求分析`,`概念结构设计`,`逻辑结构设计`,`物理结构设计`], ans:2,
+   ex:`<b>逻辑结构设计</b>：概念模型 → DBMS 支持的数据模型（关系模式），并按规范化理论优化。`},
+  {t:'tf', tag:'自然连接', q:`自然连接会自动去掉重复的属性列，因此结果关系的属性个数等于两个关系属性个数之和。`, ans:false,
+   ex:`错误。自然连接<b>去掉重复的公共属性列</b>，所以结果属性数 = n + m − 公共属性个数，<b>小于</b>两者之和。`}
+]}
+];
+
+/* ================= 引擎 ================= */
+const LS_KEY='dbquest_v3';
+const app=document.getElementById('app');
+
+/* ---------- 应用外壳：左侧对象树 + 底部状态栏 ---------- */
+function paintChrome(){
+  const rail=document.getElementById('rail');
+  const done=Object.keys(save.stars||{}).length;
+  if(rail){
+    const rows=[];
+    rows.push(`<div class="tree-row" style="--d:0"><span class="tw">▾</span><span class="tree-name">数据库</span></div>`);
+    rows.push(`<div class="tree-row" style="--d:1"><span class="tw">▾</span><span class="tree-name">DB_Quest</span><span class="st">${done}/${LEVELS.length}</span></div>`);
+    LEVELS.forEach((L,i)=>{
+      const st=save.stars[L.key]||0, lock=!unlocked(i);
+      const on=(S&&S.mode==='level'&&S.L&&S.L.key===L.key)?'on':'';
+      rows.push(`<div class="tree-row leaf ${lock?'lock':''} ${on}" style="--d:2" ${lock?'':`onclick="startLevel(${i})"`} title="${esc(L.chapter)}"><span class="tw">${lock?'◌':'▤'}</span><span class="tree-name">${esc(L.name)}</span><span class="st">${st?'★'.repeat(st):''}</span></div>`);
+    });
+    const pw=openItems().length;
+    const rvOn=(S&&S.mode==='review')?'on':'';
+    rows.push(`<div class="tree-row leaf ${rvOn}" style="--d:2" onclick="wrongBook()" title="答错的题会进这里"><span class="tw">▤</span><span class="tree-name">错题集</span><span class="st" style="color:${pw?'var(--red)':'var(--dim)'}">${pw||''}</span></div>`);
+    rail.innerHTML=`<div class="rail-head"><span class="rail-dot"></span>对象资源管理器</div>
+      <div class="rail-body">${rows.join('')}</div>
+      <div class="rail-foot"><button class="rail-btn" onclick="home()">⌂ 首页</button><button class="rail-btn" onclick="howto()">？说明</button></div>`;
+  }
+  const sb=document.getElementById('statusbar');
+  if(sb){
+    const tot=LEVELS.reduce((n,l)=>n+l.questions.length,0);
+    const pw=openItems().length;
+    const cur=(S&&S.L)?esc(S.L.name):'就绪';
+    sb.innerHTML=`<span class="sb-item"><i class="sb-dot"></i>已连接 · DB_Quest</span>
+      <span class="sb-item">${cur}</span>
+      <span class="sb-item">题库 ${tot}</span>
+      <span class="sb-item">通关 ${done}/${LEVELS.length}</span>
+      <span class="sb-sp"></span>
+      <span class="sb-item">待复习 ${pw}</span>
+      <span class="sb-item">最高分 ${save.best}</span>`;
+  }
+  const tl=document.getElementById('tablabel');
+  if(tl){
+    const h2=app.querySelector('h2');
+    let label='欢迎';
+    if(S&&S.L&&app.querySelector('.qtext')) label=S.L.name+' · '+(S.qi+1)+'/'+S.L.questions.length;
+    else if(h2) label=h2.textContent.replace(/^[^0-9A-Za-z\u4e00-\u9fa5]+/,'').trim();
+    tl.textContent=label||'欢迎';
+  }
+}
+
+let storageHealthy=true;
+let save = load();
+function load(){
+  const clean={stars:{},best:0,answered:0,wrong:{}};
+  const object=v=>v!==null && typeof v==='object' && !Array.isArray(v);
+  const count=v=>Number.isSafeInteger(v) && v>=0 ? v : 0;
+  try{
+    const raw=localStorage.getItem(LS_KEY);
+    const s=raw ? JSON.parse(raw) : null;
+    if(!object(s)) return clean;
+    clean.best=count(s.best); clean.answered=count(s.answered);
+    if(object(s.stars)) LEVELS.forEach(L=>{
+      const n=s.stars[L.key];
+      if(Number.isInteger(n) && n>=1 && n<=3) clean.stars[L.key]=n;
+    });
+    if(object(s.wrong)) LEVELS.forEach(L=>L.questions.forEach((q,i)=>{
+      const id=L.key+'#'+i, r=s.wrong[id];
+      if(!object(r)) return;
+      clean.wrong[id]={n:Math.max(1,count(r.n)),lvlName:L.name,tag:q.tag||'其他',q:String(q.q).replace(/<[^>]+>/g,''),
+        stage:[0,1,2].includes(r.stage)?r.stage:(r.done===true?2:0),
+        dueAt:count(r.dueAt),ts:count(r.ts),t1:count(r.t1),t2:count(r.t2)};
+    }));
+  }catch(e){ storageHealthy=false; }
+  return clean;
+}
+function persist(){
+  try{ localStorage.setItem(LS_KEY,JSON.stringify(save)); storageHealthy=true; }
+  catch(e){ storageHealthy=false; flashHint('浏览器未能保存进度，请检查存储权限或可用空间。'); }
+}
+
+let S={};   // 当前局面
+let audioCtx=null;
+function beep(freq,dur,type){
+  try{
+    audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
+    const o=audioCtx.createOscillator(), g=audioCtx.createGain();
+    o.type=type||'sine'; o.frequency.value=freq;
+    g.gain.value=.05; o.connect(g); g.connect(audioCtx.destination);
+    const t=audioCtx.currentTime; o.start(t);
+    g.gain.setValueAtTime(.05,t); g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+    o.stop(t+dur);
+  }catch(e){}
+}
+
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+
+/* ---------- 错题集（两级确认 + 间隔重复 + 考点聚合） ---------- */
+// 稳定题号： "关卡key#题号"
+const qid=(L,qi)=>L.key+'#'+qi;
+const plain=s=>String(s).replace(/<[^>]+>/g,'');
+const DAY=24*3600*1000;
+// 「隔天」= 次日 00:00（今天练完，明天任意时间即可确认），比死板 24h 好用
+function nextDayStart(now){
+  const d=new Date(now); d.setHours(24,0,0,0);
+  return d.getTime();
+}
+function fmtGap(ms){
+  if(ms<=0) return '可确认';
+  const m=Math.ceil(ms/60000);
+  if(m<60) return m+' 分钟后';
+  const h=Math.floor(m/60), mm=m%60;
+  if(h<24) return h+' 小时'+(mm?' '+mm+' 分':'')+'后';
+  return Math.ceil(h/24)+' 天后';
+}
+// stage: 0=待复习(还没答对) 1=待稳固(答对1次,需隔天再对) 2=已攻克
+function getRec(id){
+  const r=save.wrong[id]; if(!r) return null;
+  if(r.stage==null) r.stage = r.done?2:0;   // 兼容旧存档
+  if(r.dueAt==null) r.dueAt = 0;
+  return r;
+}
+const questionIndex=new Map(LEVELS.flatMap(L=>L.questions.map((q,i)=>[L.key+'#'+i,{L,q,i}])));
+function findQ(id){ return questionIndex.get(String(id))||null; }
+function recOf(id){          // 组装成视图对象
+  const r=getRec(id), f=findQ(id);
+  if(!r||!f) return null;
+  return {id, r, q:f.q, lvlName:r.lvlName||f.L.name, tag:r.tag||f.q.tag||'其他', stage:r.stage};
+}
+function wrongRecord(id,q,lvlName){          // 答错：打回 stage 0，重来
+  const r=save.wrong[id] || {n:0, lvlName:'', tag:'', q:''};
+  r.n=(r.n||0)+1; r.stage=0; r.dueAt=0;
+  r.lvlName=lvlName||r.lvlName||''; r.tag=(q&&q.tag)||r.tag||'其他';
+  r.q=plain((q&&q.q)||r.q); r.ts=Date.now();
+  save.wrong[id]=r; persist();
+  return r;
+}
+function gradeCorrect(id){                   // 答对：走两级确认
+  const r=getRec(id); if(!r) return null;
+  const now=Date.now();
+  if(r.stage===0){ r.stage=1; r.dueAt=nextDayStart(now); r.t1=now; persist(); return {advanced:true, mastered:false, msg:'第 1 次答对 → 进入「待稳固」，'+fmtGap(r.dueAt-now)+'再来确认一次'}; }
+  if(r.stage===1){
+    if(now>=r.dueAt){ r.stage=2; r.t2=now; persist(); return {advanced:true, mastered:true, msg:'第 2 次答对（已隔天）→ 真攻克了！'}; }
+    persist(); return {advanced:false, mastered:false, msg:'答对了，但还在冷却期（'+fmtGap(r.dueAt-now)+'才到期），先记着'};
+  }
+  return {advanced:false, mastered:false, msg:'这题已经攻克过了'};
+}
+function forceDue(id){                       // 手动跳过多余等待
+  const r=getRec(id);
+  if(r && r.stage===1){ r.dueAt=Date.now(); persist(); wrongBook(); }
+}
+function openItems(){                        // stage 0 + 已到期的 stage 1
+  const now=Date.now(), out=[];
+  for(const id in save.wrong){
+    const v=recOf(id); if(!v) continue;
+    if(v.stage===0 || (v.stage===1 && now>=v.r.dueAt)) out.push(v);
+  }
+  return out;
+}
+function coolingItems(){                     // stage 1 未到期
+  const now=Date.now(), out=[];
+  for(const id in save.wrong){
+    const v=recOf(id); if(!v) continue;
+    if(v.stage===1 && now<v.r.dueAt) out.push(v);
+  }
+  return out.sort((a,b)=>a.r.dueAt-b.r.dueAt);
+}
+function masteredItems(){ return Object.keys(save.wrong).map(recOf).filter(v=>v&&v.stage===2); }
+function tagStats(){                         // 考点聚合
+  const m={};
+  for(const id in save.wrong){
+    const v=recOf(id); if(!v) continue;
+    const t=v.tag;
+    m[t]=m[t]||{tag:t, open:0, cool:0, master:0, errs:0, openErrs:0};
+    if(v.stage===2) m[t].master++;
+    else { m[t].open++; m[t].openErrs+=(v.r.n||1); if(v.stage===1) m[t].cool++; }
+    m[t].errs+=(v.r.n||1);
+  }
+  return Object.values(m).sort((a,b)=> (b.openErrs-a.openErrs) || (b.errs-a.errs) || (b.open-a.open));
+}
+function weakestTag(){ const t=tagStats().filter(x=>x.open>0); return t[0]||null; }
+// 复习队列：弱项考点优先（考点累计错误多者先考）
+function reviewQueue(){
+  const items=openItems();
+  const rank={}; tagStats().forEach((t,i)=>rank[t.tag]=i);
+  return items
+    .map(it=>({it, k:rank[it.tag]??99, rnd:Math.random()}))
+    .sort((a,b)=> a.k-b.k || a.rnd-b.rnd)
+    .map(x=>x.it);
+}
+
+/* ---------- 首页 ---------- */
+function home(){
+  S={};
+  const totalQ=LEVELS.reduce((n,l)=>n+l.questions.length,0);
+  const cleared=Object.keys(save.stars).length;
+  const pend=openItems().length, cool=coolingItems().length;
+  const weak=weakestTag();
+  app.innerHTML=`
+  <div class="screen">
+    <div class="card hero">
+      <div class="glow"></div>
+      <div class="logo">数据库闯关<small>D B &nbsp; Q U E S T</small></div>
+      <p class="sub">🏛 数据库机房告急！作为实习 DBA，你要沿着《数据库基础及应用》的九章脉络逐层深入内核，把散落的知识点重新“连接”成一张完整的数据网络。九章关卡 + SQL 实战舱 + 最终 BOSS，边玩边掌握。</p>
+      <div class="stat-row">
+        <div class="stat"><b>${LEVELS.length}</b><span>关卡</span></div>
+        <div class="stat"><b>${totalQ}</b><span>题目</span></div>
+        <div class="stat"><b>${cleared}/${LEVELS.length}</b><span>已通关</span></div>
+        <div class="stat"><b>${save.best}</b><span>最高分</span></div>
+        <div class="stat" style="${pend?'border-color:rgba(251,113,133,.55)':''}"><b style="color:${pend?'var(--red)':'inherit'}">${pend}</b><span>待复习</span></div>
+        <div class="stat" style="${cool?'border-color:rgba(251,191,36,.5)':''}"><b style="color:${cool?'var(--amber)':'inherit'}">${cool}</b><span>待稳固</span></div>
+      </div>
+      ${weak?`<p class="hint center" style="margin-top:10px;position:relative">当前最弱考点：<b style="color:var(--red)">${esc(weak.tag)}</b>（累计错 ${weak.errs} 次，${weak.open} 题未攻克）</p>`:''}
+      <div style="margin-top:22px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap;position:relative">
+        <button class="btn" onclick="startGame()">▶ 开始闯关</button>
+        ${pend?`<button class="btn" style="background:linear-gradient(135deg,#fb7185,#f472b6)" onclick="startReview()">📕 复习错题 (${pend})</button>`:''}
+        <button class="btn ghost small" onclick="showMap()">关卡地图</button>
+        <button class="btn ghost small" onclick="wrongBook()">错题集</button>
+        <button class="btn ghost small" onclick="howto()">玩法说明</button>
+        ${save.best?`<button class="btn ghost small" onclick="resetAll()">清除进度</button>`:''}
+      </div>
+      <div class="rows" style="margin-top:20px">
+        <div class="row"><span class="muted">实例</span><b>localhost\\DB_Quest</b></div>
+        <div class="row"><span class="muted">教材</span><b style="font-family:inherit">《数据库基础及应用》第 1–9 章</b></div>
+        <div class="row"><span class="muted">题库规模</span><b>${totalQ} 题 / ${LEVELS.length} 关</b></div>
+        <div class="row"><span class="muted">存档位置</span><b>${storageHealthy?'localStorage · 本机':'存储不可用 · 请检查浏览器设置'}</b></div>
+      </div>
+      <p class="hint center" style="margin-top:18px">题库整理自《数据库基础及应用》第 3–9 章课后习题，并补充绪论、关系模型核心考点</p>
+    </div>
+  </div>`;
+}
+
+function howto(){
+  app.innerHTML=`
+  <div class="screen">
+    <div class="card">
+      <h2 style="margin-top:0">🎮 玩法说明</h2>
+      <p class="muted">目标是<b>零失误通关</b>，把每一章的核心考点都点满。</p>
+      <ul style="color:#cadcf5;font-size:14.5px;line-height:1.9">
+        <li><b>❤ 数据完整性</b>：每关 5 点，答错扣 1 点；扣光则本关失败需重来。</li>
+        <li><b>🔥 连击</b>：连续答对累积连击，倍率越高得分越高，答错清零。</li>
+        <li><b>⭐ 星级</b>：零失误 = 3 星，错 1~2 题 = 2 星，其余通关 = 1 星。</li>
+        <li><b>题型</b>：判断、单选、多选、SQL 拼装（点词成句）、术语配对（左点右连）、<b>代码找错行</b>（点出有问题的那一行）。</li>
+        <li><b>🧪 SQL 实战舱</b>：第 7 章的综合大题，给一套真实业务库（教学管理 / 业务员订单），连续拼出多条 SQL，练完整答题链路。</li>
+        <li><b>解析</b>：每题作答后立即给出讲解，答错的题会在结算时汇总。</li>
+        <li><b>📕 错题集（两级确认）</b>：答错自动进错题集。复习答对 <b>1 次</b>只算「待稳固」，要<b>隔天再答对一次</b>才算真攻克——答对一次不算真会。</li>
+        <li><b>🎯 考点聚合</b>：错题按考点汇总排序，复习时<b>弱项考点优先</b>出题。首页会提示你当前最弱的考点。</li>
+        <li><b>⏳ 冷却期</b>：「待稳固」的题要等到次日才能确认；不想等可以点「提前确认」手动跳过（不推荐）。</li>
+        <li><b>进度</b>：自动保存在本机浏览器，关掉再打开也能继续。</li>
+      </ul>
+      <div class="foot"><button class="btn" onclick="home()">返回</button></div>
+    </div>
+  </div>`;
+}
+
+function startGame(){ S={mode:'level',li:0}; showMap(); }
+
+/* ---------- 地图 ---------- */
+function unlocked(i){
+  if(i===0) return true;
+  return !!save.stars[LEVELS[i-1].key];
+}
+function starsHtml(n,accent){
+  let s='';for(let i=1;i<=3;i++) s+= i<=n?'★':'☆';
+  return `<span class="stars" style="color:${n?accent:'#3b4a68'}">${s}</span>`;
+}
+function showMap(){
+  const pend=openItems().length, cool=coolingItems().length, mast=masteredItems().length;
+  const weak=weakestTag();
+  const cards=LEVELS.map((L,i)=>{
+    const st=save.stars[L.key]||0, lock=!unlocked(i);
+    return `<div class="lvl ${lock?'locked':''}" style="--accent:${L.accent}" ${lock?'':`onclick="startLevel(${i})"`}>
+      <div class="lock">${lock?'🔒':''}</div>
+      <div class="ico">${L.icon}</div>
+      <h3 style="color:${L.accent}">${L.name}</h3>
+      <div class="chip" style="margin:2px 0 6px">${L.chapter}</div>
+      <p>${L.desc}</p>
+      <div class="meta"><span>${L.questions.length} 题 ${L.boss?'· BOSS':''}</span>${starsHtml(st,L.accent)}</div>
+    </div>`;
+  }).join('');
+  const reviewCard=`
+    <div class="lvl" style="--accent:#60a5fa" onclick="wrongBook()">
+      <div class="ico">📕</div>
+      <h3 style="color:#60a5fa">错题集</h3>
+      <div class="chip" style="margin:2px 0 6px">两级确认 · 隔天巩固</div>
+      <p>答错进队列，答对 1 次进「待稳固」，隔天再答对一次才算真攻克。</p>
+      <div class="meta"><span>待复习 <b style="color:#fb7185">${pend}</b> · 待稳固 <b style="color:#fbbf24">${cool}</b> · 已攻克 <b style="color:#4ade80">${mast}</b></span>
+        <span class="stars" style="color:${pend?'#fb7185':'#3b4a68'}">${pend?'● 待处理':'✔ 已清空'}</span></div>
+      ${weak?`<div class="hint" style="margin-top:8px">最弱考点：<b style="color:#fb7185">${esc(weak.tag)}</b>（错 ${weak.errs} 次）</div>`:''}
+    </div>`;
+  app.innerHTML=`
+  <div class="screen">
+    <div class="hud">
+      <button class="btn ghost small" onclick="home()">← 首页</button>
+      <div class="grow"></div>
+      <div class="pill">最高分 ${save.best}</div>
+    </div>
+    <h2 style="margin:4px 0 2px">🗺 闯关地图</h2>
+    <p class="muted" style="margin-top:0">按顺序解锁，每通一关点亮下一层内核。错题集随错随记。</p>
+    <div class="map">${reviewCard}${cards}</div>
+    <p class="hint">提示：BOSS 关会在你通关前 6 关后解锁。</p>
+  </div>`;
+}
+
+/* ---------- 错题集 ---------- */
+function wrongBook(){
+  const open=openItems(), cool=coolingItems(), done=masteredItems();
+  const stats=tagStats().filter(t=>t.open>0);
+  const maxErr=Math.max(1, ...stats.map(t=>t.openErrs));
+
+  const item=(it,kind)=>{
+    const n=it.r.n||1;
+    const badge = kind==='done'
+      ? `<span class="chip" style="border-color:rgba(74,222,128,.4);color:var(--green)">已攻克</span>`
+      : kind==='cool'
+        ? `<span class="chip" style="border-color:rgba(251,191,36,.45);color:var(--amber)">待稳固 · ${fmtGap(it.r.dueAt-Date.now())}</span>`
+        : (it.stage===1 ? `<span class="chip" style="border-color:rgba(96,165,250,.5);color:var(--blue)">✓ 可确认</span>`
+                        : `<span class="chip" style="border-color:rgba(251,113,133,.45);color:var(--red)">待复习</span>`);
+    const btns = kind==='done'
+      ? `<button class="btn ghost small" onclick="readdWrong('${it.id}')">重新复习</button>`
+      : kind==='cool'
+        ? `<button class="btn ghost small" onclick="forceDue('${it.id}')">⏭ 跳过等待</button>`
+        : `<button class="btn small" onclick="reviewOne('${it.id}')">单题重做</button>`;
+    return `<div class="row" style="align-items:flex-start;gap:12px;flex-wrap:wrap">
+      <div style="flex:1;min-width:220px">
+        <div style="font-size:12px;color:var(--muted);margin-bottom:4px">
+          ${badge}<span class="chip" style="margin-left:6px">${esc(it.lvlName)}</span>
+          <span class="chip" style="margin-left:6px">${esc(it.tag)}</span>
+          <span style="color:${n>1?'var(--red)':'var(--dim)'};margin-left:4px">错 ${n} 次</span>
+        </div>
+        <div style="font-size:14px;color:${kind==='done'?'var(--muted)':'var(--txt)'}">${esc(it.r.q||'')}</div>
+      </div>${btns}
+    </div>`;
+  };
+
+  const topicBar = stats.map(t=>`
+    <div style="margin-bottom:10px">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13.5px">
+        <b style="min-width:130px;color:${t.openErrs>=3?'var(--red)':'var(--txt)'}">${esc(t.tag)}</b>
+        <span class="hint" style="margin:0;flex:1">未攻克 ${t.open} 题${t.cool?`（含待稳固 ${t.cool}）`:''} · 累计错 <b style="color:var(--amber)">${t.errs}</b> 次</span>
+        <button class="btn ghost small" onclick="startReview('${esc(t.tag)}')">只练这个考点</button>
+      </div>
+      <div class="bar" style="margin-top:6px;height:7px"><i style="width:${Math.round(t.openErrs/maxErr*100)}%;background:linear-gradient(90deg,#fb7185,#f472b6)"></i></div>
+    </div>`).join('');
+
+  app.innerHTML=`
+  <div class="screen">
+    <div class="hud">
+      <div class="pill">待复习 <b style="color:var(--red)">${open.length}</b> · 待稳固 <b style="color:var(--amber)">${cool.length}</b> · 已攻克 <b style="color:var(--green)">${done.length}</b></div>
+    </div>
+    <h2 style="margin:4px 0 2px">📕 错题集</h2>
+    <p class="muted" style="margin-top:0">两级确认：复习答对 1 次进「待稳固」，<b>隔天再答对一次</b>才算真攻克。答对一次不算真会。</p>
+
+    ${open.length? `
+    <div class="card" style="margin-top:6px;border-color:rgba(96,165,250,.35)">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:6px">
+        <b style="color:var(--blue)">🔁 现在该复习（${open.length}）</b>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn small" style="background:linear-gradient(135deg,#60a5fa,#a78bfa)" onclick="startReview()">▶ 开始复习（弱项优先）</button>
+          <button class="btn ghost small" onclick="clearWrong()">清空错题集</button>
+        </div>
+      </div>
+      <p class="hint" style="margin:0 0 10px">队列顺序：<b>考点累计错误多的先考</b>，专攻你最虚的地方。</p>
+      <div class="rows">${open.map(it=>item(it,'open')).join('')}</div>
+    </div>`:`
+    <div class="card" style="margin-top:6px;padding:34px 24px;text-align:center">
+      <div style="font-size:28px;margin-bottom:10px">🎉</div>
+      <div style="font-size:15px;color:var(--txt);margin-bottom:6px">错题集是空的</div>
+      <p class="hint" style="margin:0">现在没有待复习的题。${cool.length?'下面有 '+cool.length+' 题在「待稳固」冷却中，明天回来确认一下就行。':'答错的题会自动记到这里，答对一次进「待稳固」，隔天再答对才算真攻克。'}</p>
+      <div class="foot" style="justify-content:center;margin-top:16px">
+        <button class="btn" onclick="showMap()">去闯关</button>
+        ${done.length?`<button class="btn ghost" onclick="clearWrong()">清空错题集</button>`:''}
+      </div>
+    </div>`}
+
+    ${stats.length? `
+    <div class="card" style="margin-top:16px">
+      <b style="color:var(--pink)">🎯 考点弱项排行</b>
+      <p class="hint" style="margin:4px 0 12px">按「未攻克错题的累计错误次数」排序，越多说明越虚。</p>
+      ${topicBar}
+    </div>`:''}
+
+    ${cool.length? `
+    <div class="card" style="margin-top:16px;border-color:rgba(251,191,36,.3)">
+      <b style="color:var(--amber)">⏳ 待稳固 · 冷却中（${cool.length}）</b>
+      <p class="hint" style="margin:4px 0 10px">这些题你已经答对过 1 次，等到期后再答对一次即攻克。想立刻确认可以点「跳过等待」。</p>
+      <div class="rows">${cool.map(it=>item(it,'cool')).join('')}</div>
+    </div>`:''}
+
+    ${done.length? `
+    <div class="card" style="margin-top:16px">
+      <b style="color:var(--green)">✔ 已攻克（${done.length}）</b>
+      <div class="rows" style="margin-top:10px">${done.map(it=>item(it,'done')).join('')}</div>
+    </div>`:''}
+
+  </div>`;
+}
+function readdWrong(id){ const r=getRec(id); if(r){ r.stage=0; r.dueAt=0; persist(); } wrongBook(); }
+function clearWrong(){
+  if(!confirm('确定清空整个错题集（含已攻克记录）？此操作不可恢复。')) return;
+  save.wrong={}; persist(); wrongBook();
+}
+
+/* ---------- 复习模式 ---------- */
+function startReview(tag){
+  let items=reviewQueue();
+  if(tag) items=items.filter(it=>it.tag===tag);
+  if(!items.length){ flashHint(tag?`「${tag}」暂时没有待复习的题`:'现在没有待复习的错题，先去闯关吧！'); return; }
+  runReview(items, tag);
+}
+function reviewOne(id){
+  const v=recOf(id); if(!v) return;
+  runReview([v]);
+}
+function runReview(items, tag){
+  const qs=items.map(it=>Object.assign({}, it.q, {_id:it.id, _lvlName:it.lvlName}));
+  const L={key:'REVIEW', icon: tag?'🎯':'📕', name: tag?('考点专练 · '+tag):'错题复习',
+           chapter: tag?'按考点集中攻克':'弱项优先', accent:'#60a5fa', desc:'', questions:qs};
+  const hp=Math.max(3, Math.round(qs.length/2));
+  S={mode:'review', li:-1, qi:0, hp:hp, maxHp:hp, score:0, combo:0, maxCombo:0, correct:0, wrong:0,
+     wrongList:[], answered:false, L:L, gain:{mastered:0, cool:0, hold:0, miss:0}};
+  renderQuestion();
+  scrollQuestionTop();
+}
+
+/* ---------- 关卡开始 ---------- */
+function startLevel(i){
+  if(!Number.isInteger(i)||!LEVELS[i]||!unlocked(i)) return;
+  const L=LEVELS[i];
+  const hp=Math.max(5, Math.round(L.questions.length/3));
+  S={mode:'level', li:i, qi:0, hp:hp, maxHp:hp, score:0, combo:0, maxCombo:0, correct:0, wrong:0,
+     wrongList:[], answered:false, L:L};
+  renderQuestion();
+}
+
+/* ---------- 渲染题目 ---------- */
+function renderQuestion(){
+  const L=S.L, q=L.questions[S.qi];
+  S.answered=false; S.sel=[]; S.build=[]; S.pairs={}; S.activeLeft=null;
+
+  let body='';
+  if(q.scene) body+=`<div class="scene"><span class="scene-tag">数据库结构</span>${q.scene}</div>`;
+  if(q.tables) body+=tablesHtml(q.tables);
+  body+=`<div class="qtext">${q.q}</div>`;
+
+  if(q.t==='single'||q.t==='multi'||q.t==='tf'){
+    let opts = q.t==='tf' ? ['正确','错误'] : q.opts;
+    body+=`<div class="opts">`+opts.map((o,idx)=>
+      `<button class="opt" data-i="${idx}" onclick="pickOption(${idx})">
+         <span class="k">${q.t==='tf'?(idx===0?'T':'F'):String.fromCharCode(65+idx)}</span>
+         <span>${o}</span></button>`).join('')+`</div>`;
+    if(q.t==='multi') body+=`<div class="foot"><span class="hint" style="align-self:center;margin-right:auto">多选题：选好后点提交</span><button class="btn small" onclick="submitMulti()">提交答案</button></div>`;
+  }
+  else if(q.t==='sql'){
+    body+=`<div class="sqlzone">
+      <div class="sqlbuild" id="build"><span class="hint" style="margin:0">点击下方词块，拼出 SQL 语句…</span></div>
+      <div class="hint">点击已拼出的词块可移除它</div>
+      <div class="pool" id="pool">`+q.pool.map((tk,idx)=>
+        `<span class="tok" data-i="${idx}" onclick="pickToken(${idx})">${esc(tk)}</span>`).join('')+`</div>
+      <div class="foot"><button class="btn ghost small" onclick="clearBuild()">清空</button><button class="btn small" onclick="submitSql()">提交答案</button></div>
+    </div>`;
+  }
+  else if(q.t==='code'){
+    body+=`<div class="codewrap" id="codebox">`+q.lines.map((ln,i)=>
+      `<button class="cline" data-i="${i}" onclick="pickLine(${i})"><span class="ln">${i+1}</span><span class="lt">${esc(ln)||'&nbsp;'}</span></button>`).join('')+`</div>
+      <div class="hint">👆 点击你认为<b>有问题</b>的那一行（只有一处错误）</div>`;
+  }
+  else if(q.t==='match'){
+    const rights=shuffle(q.pairs.map((p,i)=>({txt:p.r,idx:i})));
+    S._rights=rights;
+    body+=`<div class="match">
+      <div class="mcol">`+q.pairs.map((p,i)=>
+        `<button class="mitem" id="ml${i}" onclick="clickLeft(${i})">${p.l}<span class="badge" id="bl${i}"></span></button>`).join('')+`</div>
+      <div class="mcol">`+rights.map((r,j)=>
+        `<button class="mitem" id="mr${j}" onclick="clickRight(${j})">${r.txt}<span class="badge" id="br${j}"></span></button>`).join('')+`</div>
+    </div>
+    <div class="foot"><button class="btn ghost small" onclick="clearMatch()">重连</button><button class="btn small" onclick="submitMatch()">提交答案</button></div>`;
+  }
+
+  app.innerHTML=`
+  <div class="screen" id="qscreen">
+    <div class="hud">
+      <button class="btn ghost small" onclick="quitLevel()">← 退出</button>
+      <div class="grow">
+        <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:5px">
+          <span>${L.icon} ${L.name} · ${L.chapter}</span><span>第 ${S.qi+1} / ${L.questions.length} 题</span></div>
+        <div class="bar"><i style="width:${(S.qi)/L.questions.length*100}%;background:linear-gradient(90deg,${L.accent},#a78bfa)"></i></div>
+      </div>
+      <div class="hearts" id="hp">${hearts()}</div>
+      <div class="pill">分数 <b style="color:${L.accent}">${S.score}</b></div>
+    </div>
+    <div class="card" id="qcard">
+      <div class="qhead"><span class="tag">${q.tag||'考点'}</span><span class="combo">${S.combo>1?'🔥 连击 ×'+S.combo:''}</span></div>
+      ${body}
+      <div id="fb" role="status" aria-live="polite"></div>
+    </div>
+  </div>`;
+}
+function tablesHtml(ts){
+  return `<div class="tables">`+ts.map(t=>`
+    <table class="dt"><caption>${esc(t.title)}</caption>
+      <thead><tr>${t.cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead>
+      <tbody>${t.rows.map(r=>`<tr>${r.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody>
+    </table>`).join('')+`</div>`;
+}
+function hearts(){
+  let h='';for(let i=1;i<=S.maxHp;i++) h+= i<=S.hp?'❤':'<span class="lost">❤</span>';
+  return h;
+}
+function updHud(){
+  const el=document.getElementById('hp'); if(el) el.innerHTML=hearts();
+}
+
+/* ---------- 作答：单选/判断/多选 ---------- */
+function pickOption(i){
+  if(S.answered) return;
+  const q=S.L.questions[S.qi];
+  if(q.t==='multi'){
+    const k=S.sel.indexOf(i);
+    if(k>=0) S.sel.splice(k,1); else S.sel.push(i);
+    document.querySelectorAll('.opt').forEach(b=>b.classList.toggle('sel',S.sel.includes(+b.dataset.i)));
+    return;
+  }
+  S.sel=[i]; judge();
+}
+function submitMulti(){ if(S.answered) return; judge(); }
+
+/* ---------- 作答：代码找错行 ---------- */
+function pickLine(i){ if(S.answered) return; S.sel=[i]; judge(); }
+
+/* ---------- 作答：SQL 拼装 ---------- */
+function pickToken(idx){
+  if(S.answered) return;
+  const q=S.L.questions[S.qi];
+  if(!Number.isInteger(idx)||idx<0||idx>=q.pool.length||S.build.includes(idx)) return;
+  S.build.push(idx);
+  document.querySelector(`.pool .tok[data-i="${idx}"]`).classList.add('used');
+  refreshBuild();
+}
+function removeBuild(pos){
+  if(S.answered) return;
+  const idx=S.build.splice(pos,1)[0];
+  document.querySelector(`.pool .tok[data-i="${idx}"]`).classList.remove('used');
+  refreshBuild();
+}
+function refreshBuild(){
+  const q=S.L.questions[S.qi], b=document.getElementById('build');
+  if(!S.build.length){ b.innerHTML='<span class="hint" style="margin:0">点击下方词块，拼出 SQL 语句…</span>'; return; }
+  b.innerHTML=S.build.map((idx,pos)=>`<span class="tok" onclick="removeBuild(${pos})">${esc(q.pool[idx])}</span>`).join('');
+}
+function clearBuild(){ if(S.answered)return; S.build.forEach(idx=>{const e=document.querySelector(`.pool .tok[data-i="${idx}"]`); if(e)e.classList.remove('used');}); S.build=[]; refreshBuild(); }
+function submitSql(){ if(S.answered)return; judge(); }
+
+/* ---------- 作答：配对 ---------- */
+function clickLeft(i){
+  if(S.answered) return;
+  S.activeLeft=i;
+  document.querySelectorAll('[id^="ml"]').forEach(e=>e.classList.remove('act'));
+  document.getElementById('ml'+i).classList.add('act');
+}
+function clickRight(j){
+  if(S.answered) return;
+  if(S.activeLeft===null){ return; }
+  // 解除该右侧已占用的其它左项
+  for(const l in S.pairs) if(S.pairs[l]===j) delete S.pairs[l];
+  S.pairs[S.activeLeft]=j;
+  S.activeLeft=null;
+  paintMatch();
+}
+function clearMatch(){ if(S.answered)return; S.pairs={}; S.activeLeft=null; paintMatch(); }
+function paintMatch(){
+  const q=S.L.questions[S.qi];
+  document.querySelectorAll('[id^="ml"]').forEach(e=>{e.classList.remove('act','paired');});
+  document.querySelectorAll('[id^="mr"]').forEach(e=>{e.classList.remove('paired');});
+  document.querySelectorAll('.badge').forEach(e=>e.textContent='');
+  const mark=['①','②','③','④','⑤','⑥'];
+  let n=0;
+  for(const l in S.pairs){
+    const r=S.pairs[l]; n++;
+    document.getElementById('ml'+l).classList.add('paired');
+    document.getElementById('mr'+r).classList.add('paired');
+    document.getElementById('bl'+l).textContent=mark[n-1];
+    document.getElementById('br'+r).textContent=mark[n-1];
+  }
+}
+function submitMatch(){ if(S.answered)return; if(Object.keys(S.pairs).length< S.L.questions[S.qi].pairs.length){ flashHint('每一项都要连起来哦～'); return;} judge(); }
+
+/* ---------- 判分 ---------- */
+function judge(){
+  if(S.answered||S.finished||!document.getElementById('qscreen')) return;
+  const q=S.L.questions[S.qi];
+  if(q.t==='multi'&&!S.sel.length){flashHint('请至少选择一个选项');return;}
+  if(q.t==='sql'&&!S.build.length){flashHint('请先拼出 SQL 语句');return;}
+  let ok=false, correctText='';
+  if(q.t==='single'){ ok=(S.sel[0]===q.ans); correctText=String.fromCharCode(65+q.ans)+'. '+q.opts[q.ans]; }
+  else if(q.t==='tf'){ const v=S.sel[0]===0; ok=(v===q.ans); correctText=q.ans?'正确':'错误'; }
+  else if(q.t==='multi'){
+    const a=S.sel.slice().sort((x,y)=>x-y), b=q.ans.slice().sort((x,y)=>x-y);
+    ok=(a.length===b.length && a.every((v,i)=>v===b[i]));
+    correctText=q.ans.map(i=>String.fromCharCode(65+i)).join('、');
+  }
+  else if(q.t==='sql'){
+    const got=S.build.map(i=>q.pool[i]).join(' '), want=q.sol.join(' ');
+    ok=(got===want); correctText=q.sol.join(' ')+' ;';
+  }
+  else if(q.t==='code'){
+    ok=(S.sel[0]===q.ans); correctText='第 '+(q.ans+1)+' 行';
+  }
+  else if(q.t==='match'){
+    ok=true;
+    for(let l=0;l<q.pairs.length;l++){
+      const correctPos=S._rights.findIndex(r=>r.idx===l);
+      if(S.pairs[l]!==correctPos) ok=false;
+    }
+    correctText='见解析';
+  }
+
+  S.answered=true;
+  const id = q._id || qid(S.L, S.qi);   // 复习模式下用原题 id
+  S._curId = id;
+  let gradeMsg = '';
+  if(ok){
+    S.correct++;
+    if(q._id){                            // 复习模式：两级确认
+      const res = gradeCorrect(id);
+      if(res){
+        if(res.mastered) S.gain.mastered++;
+        else if(res.advanced) S.gain.cool++;
+        else S.gain.hold++;
+        gradeMsg = res.msg;
+      }
+    }
+    S.combo++; S.maxCombo=Math.max(S.maxCombo,S.combo);
+    const mult=Math.min(1+ (S.combo-1)*0.25, 3);
+    S.score+=Math.round(100*mult);
+    beep(660,.12,'triangle'); setTimeout(()=>beep(990,.12,'triangle'),90);
+  }else{
+    S.wrong++; S.combo=0; S.hp--;
+    S.wrongList.push({q:q.q, tag:q.tag||'', ex:q.ex});
+    wrongRecord(id, q, q._lvlName || S.L.name);   // 记入错题集（打回 stage 0）
+    if(q._id) S.gain.miss++;
+    gradeMsg = q._id ? '答错了 → 打回「待复习」，需重新连对两次' : '已加入错题集，可随时复习';
+    beep(200,.25,'sawtooth');
+    updHud();
+    document.getElementById('qcard').classList.add('shake');
+    const card=document.getElementById('qcard');
+    setTimeout(()=>card.classList.remove('shake'),420);
+  }
+  S.score_ok=ok;
+
+  // 标记选项样式
+  if(q.t==='single'||q.t==='multi'||q.t==='tf'){
+    const ansSet = q.t==='multi'? q.ans : [q.t==='tf'?(q.ans?0:1):q.ans];
+    document.querySelectorAll('.opt').forEach(b=>{
+      const i=+b.dataset.i; b.disabled=true;
+      if(q.t==='single'||q.t==='tf'){ if(i===ansSet[0]) b.classList.add('ok'); else if(i===S.sel[0]) b.classList.add('no'); }
+      else { if(ansSet.includes(i)) b.classList.add('ok'); else if(S.sel.includes(i)) b.classList.add('no'); }
+      b.classList.remove('sel');
+    });
+  }
+  if(q.t==='code'){
+    document.querySelectorAll('.cline').forEach(b=>{
+      const i=+b.dataset.i; b.disabled=true;
+      if(i===q.ans) b.classList.add('ok');
+      else if(i===S.sel[0]) b.classList.add('no');
+    });
+  }
+  if(q.t==='sql'){
+    document.querySelectorAll('.pool .tok').forEach(t=>t.style.pointerEvents='none');
+    const b=document.getElementById('build');
+    if(!ok) b.insertAdjacentHTML('afterbegin',`<span class="tok" style="background:rgba(74,222,128,.15);border-color:rgba(74,222,128,.5)">✓ ${esc(q.sol.join(' '))}</span>`);
+  }
+  if(q.t==='match'){
+    document.querySelectorAll('[id^="ml"]').forEach((e,l)=>{
+      e.classList.remove('paired');
+      const correctPos=S._rights.findIndex(r=>r.idx===l);
+      if(S.pairs[l]===correctPos){ e.classList.add('ok'); document.getElementById('mr'+correctPos).classList.add('ok'); }
+      else { e.classList.add('no'); if(S.pairs[l]!==undefined) document.getElementById('mr'+S.pairs[l]).classList.add('no'); }
+    });
+  }
+
+  const last = S.qi>=S.L.questions.length-1;
+  const reviewNote = gradeMsg
+    ? `<div style="margin-top:6px;color:${ok?(gradeMsg.includes('冷却')?'var(--amber)':'var(--green)'):'var(--red)'};font-size:13px">📕 ${gradeMsg}</div>`
+    : '';
+  document.getElementById('fb').innerHTML=`
+    <div class="fb ${ok?'good':'bad'}">
+      <div class="head">${ok?'✅ 答对了！'+(S.combo>1?' 连击 ×'+S.combo:''):'❌ 答错了，扣 1 点完整性'}</div>
+      <div class="ex">${(!ok && correctText && q.t!=='match')?`<div style="margin-bottom:5px">正确答案：<b>${esc(correctText)}</b></div>`:''}${q.ex}${reviewNote}</div>
+    </div>
+    <div class="foot">
+      ${ (!last && S.hp>0) ? `<button class="btn" onclick="nextQ()">下一题 →</button>` : '' }
+      ${ (last && S.hp>0) ? `<button class="btn" onclick="finishLevel()">${S.mode==='review'?'完成复习 ✓':'完成本关 ✓'}</button>` : '' }
+      ${ S.hp<=0
+          ? (S.mode==='review'
+              ? `<button class="btn" style="background:linear-gradient(135deg,#fb7185,#f472b6)" onclick="finishLevel()">完整性耗尽 · 结束本轮复习</button>`
+              : `<button class="btn" style="background:linear-gradient(135deg,#fb7185,#f472b6)" onclick="startLevel(${S.li})">完整性耗尽，重来本关 ↻</button>`)
+          : '' }
+    </div>`;
+  document.getElementById('fb').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+function scrollQuestionTop(){document.getElementById('app').scrollTo({top:0,behavior:'smooth'});}
+function nextQ(){
+  if(!S.answered||S.finished||S.hp<=0||S.qi>=S.L.questions.length-1) return;
+  S.qi++; renderQuestion(); scrollQuestionTop();
+}
+function flashHint(t){
+  const el=document.createElement('div');
+  el.textContent=t;
+  el.style.cssText='position:fixed;left:50%;bottom:34px;transform:translateX(-50%);background:#1b2740;border:1px solid #2b3b5c;color:#e8eefb;padding:10px 18px;border-radius:12px;font-size:14px;z-index:99;box-shadow:0 12px 32px rgba(0,0,0,.55)';
+  document.body.appendChild(el);
+  setTimeout(()=>el.remove(),1600);
+}
+
+/* ---------- 结算 ---------- */
+function finishLevel(){
+  if(!S.L||!S.answered||S.finished) return;
+  const complete=S.qi===S.L.questions.length-1;
+  if(S.mode==='review' ? (!complete&&S.hp>0) : (!complete||S.hp<=0)) return;
+  S.finished=true;
+  const L=S.L, total=L.questions.length, acc=Math.round(S.correct/total*100);
+  const isReview = S.mode==='review';
+
+  if(isReview){
+    const g = S.gain || {mastered:0,cool:0,hold:0,miss:0};
+    const pend=openItems().length, cool=coolingItems().length;
+    const perfect = g.miss===0 && S.correct===total && total>0;
+    const head = perfect
+      ? (g.mastered? '全部答对，而且有题真攻克了！':'全部答对，稳！')
+      : `本轮有 ${g.miss} 题又答错，被打了回去。`;
+    app.innerHTML=`
+    <div class="screen">
+      <div class="card center">
+        <div style="font-size:52px">${S.L.icon}</div>
+        <h2 style="margin:6px 0 2px">${esc(S.L.name)} · 完成</h2>
+        <p class="muted" style="margin-top:2px">${head}</p>
+        <div class="rows" style="text-align:left">
+          <div class="row"><span>✅ 真攻克（连对两次且已隔天）</span><b style="color:var(--green)">${g.mastered}</b></div>
+          <div class="row"><span>⏳ 转为「待稳固」（答对第 1 次）</span><b style="color:var(--amber)">${g.cool}</b></div>
+          <div class="row"><span>🔁 命中冷却、未推进</span><b>${g.hold}</b></div>
+          <div class="row"><span>❌ 又答错、打回待复习</span><b style="color:var(--red)">${g.miss}</b></div>
+          <div class="row"><span>最高连击</span><b>🔥 ×${S.maxCombo}</b></div>
+        </div>
+        ${g.cool||cool ? `<p class="hint">⏳ 有 ${cool||g.cool} 题进入「待稳固」，<b>隔天</b>回错题集再确认一次就攻克了。</p>`:''}
+        <div class="foot" style="justify-content:center;flex-wrap:wrap">
+          <button class="btn ghost" onclick="wrongBook()">查看错题集</button>
+          ${pend?`<button class="btn" onclick="startReview()">再复习一轮 (${pend})</button>`:`<button class="btn" onclick="showMap()">回地图闯关</button>`}
+        </div>
+      </div>
+    </div>`;
+    return;
+  }
+
+  let st = S.wrong===0?3 : (S.wrong<=2?2:1);
+  const key=L.key;
+  save.stars[key]=Math.max(save.stars[key]||0, st);
+  save.best=Math.max(save.best, S.score);
+  save.answered=(save.answered||0)+total;
+  persist();
+
+  const comment = st===3?'完美通关！这一章的考点你拿捏得很稳。' : st===2?'不错，个别细节再打磨一下就满分了。' : '通关了，但错题值得复盘，点下方按钮看看考点。';
+  const pend=openItems().length;
+  const weak=weakestTag();
+
+  const isBoss=L.boss;
+  app.innerHTML=`
+  <div class="screen">
+    <div class="card center">
+      <div class="big-star" style="color:${L.accent}">${'★'.repeat(st)}${'☆'.repeat(3-st)}</div>
+      <h2 style="margin:6px 0 2px">${L.icon} ${L.name} · 通关</h2>
+      <p class="muted" style="margin-top:2px">${comment}</p>
+      <div class="rows" style="text-align:left">
+        <div class="row"><span>本关得分</span><b>${S.score}</b></div>
+        <div class="row"><span>正确 / 总题</span><b>${S.correct} / ${total}</b></div>
+        <div class="row"><span>正确率</span><b>${acc}%</b></div>
+        <div class="row"><span>最高连击</span><b>🔥 ×${S.maxCombo}</b></div>
+        <div class="row"><span>剩余完整性</span><b>${'❤'.repeat(Math.max(S.hp,0))||'—'}</b></div>
+      </div>
+      ${ S.wrongList.length? `
+        <div style="text-align:left;border:1px solid rgba(251,113,133,.4);background:rgba(251,113,133,.07);border-radius:13px;padding:14px 16px">
+          <b style="color:var(--red)">✍ 本次错题考点（${S.wrongList.length} 处）</b>
+          <div class="hint" style="margin:4px 0 6px">已自动记入错题集，共 ${pend} 题待复习${weak?`；当前最弱考点：<b>${esc(weak.tag)}</b>`:''}</div>
+          <ul class="wrongs">${S.wrongList.map(w=>`<li>【${w.tag}】${w.q.replace(/<[^>]+>/g,'')}</li>`).join('')}</ul>
+        </div>`:'' }
+      <div class="foot" style="justify-content:center;flex-wrap:wrap">
+        <button class="btn ghost" onclick="showMap()">返回地图</button>
+        ${pend?`<button class="btn" style="background:linear-gradient(135deg,#fb7185,#f472b6)" onclick="startReview()">📕 复习错题 (${pend})</button>`:''}
+        <button class="btn ghost" onclick="startLevel(${S.li})">再挑战一次</button>
+        ${!isBoss && LEVELS[S.li+1] ? `<button class="btn" onclick="startLevel(${S.li+1})">下一关 →</button>` : ''}
+        ${isBoss ? `<button class="btn" onclick="finalScreen()">查看称号 🏆</button>` : ''}
+      </div>
+    </div>
+  </div>`;
+}
+function quitLevel(){
+  if(S.mode==='review'){ wrongBook(); return; }
+  if(confirm('退出本关？本关进度不会保存。')) showMap();
+}
+
+/* ---------- 结局 ---------- */
+function finalScreen(){
+  const totalStars=Object.values(save.stars).reduce((a,b)=>a+b,0);
+  const maxStars=LEVELS.length*3;
+  const pct=Math.round(totalStars/maxStars*100);
+  let rank='见习 DBA', emoji='🧑‍💻';
+  if(pct>=95){rank='数据库架构师';emoji='👑';}
+  else if(pct>=75){rank='高级 DBA';emoji='🛡';}
+  else if(pct>=50){rank='数据运维工程师';emoji='⚙️';}
+  app.innerHTML=`
+  <div class="screen">
+    <div class="card center">
+      <div style="font-size:56px">${emoji}</div>
+      <div class="rank">${rank}</div>
+      <p class="muted">你已深入数据内核，把九章知识点连成了一张完整的关系网络。</p>
+      <div class="rows" style="text-align:left">
+        <div class="row"><span>总星数</span><b>${totalStars} / ${maxStars}</b></div>
+        <div class="row"><span>掌握度</span><b>${pct}%</b></div>
+        <div class="row"><span>历史最高分</span><b>${save.best}</b></div>
+        <div class="row"><span>已攻克错题</span><b>${masteredItems().length} 题</b></div>
+      </div>
+      <p class="hint">想冲满星？回到地图，把每关都刷到 3 星（零失误）吧。</p>
+      <div class="foot" style="justify-content:center">
+        <button class="btn" onclick="showMap()">返回地图</button>
+        ${openItems().length?`<button class="btn ghost" onclick="wrongBook()">先把错题清了 (${openItems().length})</button>`:''}
+        <button class="btn ghost" onclick="home()">回到首页</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function resetAll(){
+  if(!confirm('确定清除全部闯关进度、错题集与最高分？')) return;
+  save={stars:{},best:0,answered:0,wrong:{}}; persist(); home();
+}
+
+/* ---------- 启动 ---------- */
+window.startGame=startGame; window.showMap=showMap; window.home=home; window.howto=howto;
+window.startLevel=startLevel; window.pickOption=pickOption; window.submitMulti=submitMulti;
+window.pickToken=pickToken; window.removeBuild=removeBuild; window.clearBuild=clearBuild; window.submitSql=submitSql;
+window.clickLeft=clickLeft; window.clickRight=clickRight; window.clearMatch=clearMatch; window.submitMatch=submitMatch;
+window.nextQ=nextQ; window.finishLevel=finishLevel; window.quitLevel=quitLevel; window.finalScreen=finalScreen; window.resetAll=resetAll;
+window.pickLine=pickLine;
+window.wrongBook=wrongBook; window.startReview=startReview; window.reviewOne=reviewOne;
+window.readdWrong=readdWrong; window.clearWrong=clearWrong; window.forceDue=forceDue;
+
+/* 主区一变，外壳（对象树/状态栏/标签页）自动跟着重绘 */
+function enhanceControls(){
+  document.querySelectorAll('.tree-row.leaf:not(.lock),.lvl:not(.locked),.tok').forEach(el=>{
+    el.setAttribute('role','button'); el.tabIndex=el.classList.contains('used')?-1:0;
+    if(el.classList.contains('used')) el.setAttribute('aria-disabled','true');
+    else el.removeAttribute('aria-disabled');
+  });
+}
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Enter'&&e.key!==' ') return;
+  const el=e.target;
+  if(el.matches('[role="button"]')&&el.getAttribute('aria-disabled')!=='true'){
+    e.preventDefault(); el.click();
+  }
+});
+new MutationObserver(records=>{
+  // 页面切换才重绘外壳；词块与选项更新只补齐键盘操作。
+  if(records.some(record=>record.target===app)){
+    paintChrome(); app.scrollTop=0;
+  }
+  enhanceControls();
+}).observe(app,{childList:true,subtree:true});
+
+home();
+</script>
+</body>
+</html>

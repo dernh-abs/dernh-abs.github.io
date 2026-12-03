@@ -1,0 +1,6 @@
+.workbuddy/
+_shots/
+_conv/
+*.log
+# 本地工作副本，发布用 index.html（由 publish.cmd 生成）
+数据库闯关.html
