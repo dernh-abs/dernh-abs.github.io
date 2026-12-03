@@ -15,7 +15,9 @@
 
 ## 直接玩
 
-打开 [index.html](index.html)，或访问 GitHub Pages 地址。
+**在线版：<https://dernh-abs.github.io/>**
+
+也可以直接打开 [index.html](index.html)。
 
 进度存在浏览器 `localStorage` 里，换浏览器/清缓存会丢，属正常。
 
